@@ -31,7 +31,7 @@ On macOS / Linux, run `./start.sh` instead.
 
 ## Office parking reservations
 
-Employees book a parking slot at an office for themselves or a visitor, show a QR code at the gate, and security checks them in and out. Offices, floors, zones and slots are set up in **Offices & Slots**. See [docs/OFFICE_PARKING.md](docs/OFFICE_PARKING.md).
+Employees book a parking slot at an office for themselves or a visitor. At the gate, the office's plate cameras check them in and out automatically, or security scans the booking's QR code. Offices, floors, zones and slots are set up in **Offices & Slots**. See [docs/OFFICE_PARKING.md](docs/OFFICE_PARKING.md).
 
 ## Set up your car park
 

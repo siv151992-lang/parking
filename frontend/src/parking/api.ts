@@ -4,6 +4,9 @@ import { del, get, post, put } from "../lib/api";
 export type VehicleType = "CAR" | "TWO_WHEELER" | "COMMERCIAL";
 export type SlotState = "AVAILABLE" | "BOOKED" | "OCCUPIED" | "MINE" | "ASSIGNED" | "OUT_OF_SERVICE";
 export type BookingStatus = "CONFIRMED" | "CHECKED_IN" | "COMPLETED" | "CANCELLED" | "NO_SHOW";
+export type CheckMethod = "SECURITY" | "ANPR" | "ANPR_SIM";
+/** How a check-in / check-out happened, for display. */
+export const METHOD_LABEL: Record<CheckMethod, string> = { SECURITY: "by security", ANPR: "by plate camera", ANPR_SIM: "by simulated camera" };
 
 export interface Zone { id: number; name: string }
 export interface Floor { id: number; name: string; level: number; zones: Zone[] }
@@ -31,6 +34,7 @@ export interface Booking {
   user_id: number | null; user_name: string | null; plate_number: string | null; vehicle_type: VehicleType;
   visitor_name: string | null; visitor_phone: string | null; start_at: string; end_at: string;
   checked_in_at: string | null; checked_out_at: string | null; cancelled_at: string | null; cancel_reason: string;
+  checkin_method: CheckMethod | null; checkout_method: CheckMethod | null;
   notes: string; created_at: string; qr?: string;
   verdict?: { action: "CHECK_IN" | "CHECK_OUT" | "NONE"; ok: boolean; message: string };
 }

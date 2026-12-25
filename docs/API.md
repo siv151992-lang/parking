@@ -109,6 +109,8 @@ Report types: `daily_entry`, `daily_exit`, `hourly`, `weekly`, `monthly`, `categ
 
 Booking errors come back as 400 (rule broken), 404 (not found / not yours) or 409 (slot taken, limit reached, wrong state) with a plain-language `detail`.
 
+Cameras have an optional `office_id` (POST / PUT `/api/cameras`): plates read by an office's ENTRY camera check in the vehicle's due booking, its EXIT camera checks it out. The detection result (e.g. from `/api/cameras/inject-detection`) then contains `booking: {action: CHECK_IN | CHECK_OUT | NO_BOOKING | ALREADY_PARKED, code, slot, fuzzy}`. Bookings carry `checkin_method` / `checkout_method`: `SECURITY`, `ANPR` or `ANPR_SIM`.
+
 WebSocket event `booking` is sent on every booking change.
 
 ## WebSocket

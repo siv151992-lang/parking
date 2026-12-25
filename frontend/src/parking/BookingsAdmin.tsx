@@ -2,8 +2,8 @@
 import { useState } from "react";
 import { Search, XCircle } from "lucide-react";
 import { useLiveRefresh } from "../lib/realtime";
-import type { Booking, OfficeSummary, Page } from "./api";
-import { STATUS_STYLE, VEHICLE_LABEL, fmtRange, parkingApi, ymd } from "./api";
+import type { Booking, CheckMethod, OfficeSummary, Page } from "./api";
+import { METHOD_LABEL, STATUS_STYLE, VEHICLE_LABEL, fmtRange, parkingApi, ymd } from "./api";
 import { useAuthT } from "./auth";
 import { useFetchT, useToastT } from "./hooks";
 import { BookingStatusBadge } from "./MyBookings";
@@ -80,7 +80,8 @@ export default function BookingsAdmin() {
                     <td className="px-3 py-2 whitespace-nowrap">{b.office_name} · <b>{b.slot_code}</b></td>
                     <td className="px-3 py-2">{b.visitor_name ? <>{b.visitor_name} <span className="text-xs text-slate-500">(visitor of {b.user_name})</span></> : b.user_name}</td>
                     <td className="px-3 py-2 whitespace-nowrap"><Plate value={b.plate_number} /> <span className="text-xs text-slate-500">{VEHICLE_LABEL[b.vehicle_type]}</span></td>
-                    <td className="px-3 py-2"><BookingStatusBadge status={b.status} /></td>
+                    <td className="px-3 py-2"><BookingStatusBadge status={b.status} />
+                      {(b.checkout_method || b.checkin_method)?.startsWith("ANPR") && <p className="text-[11px] text-slate-500 mt-0.5">{METHOD_LABEL[(b.checkout_method || b.checkin_method) as CheckMethod]}</p>}</td>
                     <td className="px-3 py-2">
                       <div className="flex gap-1 justify-end whitespace-nowrap">
                         {b.status === "CONFIRMED" && <Button size="sm" variant="success" disabled={busy} onClick={() => run(() => parkingApi.checkIn(b.id), `${b.plate_number} checked in`)}>Check in</Button>}

@@ -195,6 +195,48 @@ const tomorrow = () => { const d = new Date(Date.now() + 86400000); return d.toI
     await ctx.close();
   });
 
+  await step('camera form: main gate camera is linked to Head Office for bookings', async () => {
+    const ctx = await b.newContext({ viewport: { width: 1440, height: 900 }, timezoneId: 'Asia/Kolkata' });
+    const a = await login(ctx, 'manager', 'Manager@123', 'manager3');
+    await a.goto(BASE + '/cameras');
+    await a.waitForSelector('tr:has-text("Main Gate Entry") >> text=Bookings: Head Office');
+    await a.click('tr:has-text("Main Gate Entry") button[title="Edit"]');
+    const office = await a.locator('[role=dialog] label:has-text("Office (bookings)") select').inputValue();
+    if (!office) throw new Error('no office selected in the camera form');
+    await a.keyboard.press('Escape');
+    await ctx.close();
+  });
+
+  await step('plate camera checks a booking in and out automatically', async () => {
+    const ctx = await b.newContext({ viewport: { width: 1440, height: 900 }, timezoneId: 'Asia/Kolkata' });
+    const a = await login(ctx, 'manager', 'Manager@123', 'manager4');
+    const inject = async (camera, plate) => {
+      await a.goto(BASE + '/live');
+      await a.click('button:has-text("Inject test vehicle")');
+      const dlg = a.locator('[role=dialog]');
+      const value = await dlg.locator('select >> nth=0').evaluate((s, cam) => [...s.options].find((o) => o.text.startsWith(cam))?.value, camera);
+      await dlg.locator('select >> nth=0').selectOption(value);
+      await dlg.locator('input[placeholder="MH12AB1234"]').fill(plate);
+      await dlg.locator('button:has-text("Send through pipeline")').click();
+    };
+    // vikram's demo booking starts in 45 minutes: inside the 60-minute check-in window
+    await inject('Main Gate Entry', 'KA05NB7788');
+    await toast(a, 'checked in (slot');
+    const vctx = await b.newContext({ viewport: { width: 390, height: 844 }, timezoneId: 'Asia/Kolkata' });
+    const v = await login(vctx, 'vikram', EMP_PW, 'vikram');
+    await v.goto(BASE + '/park/bookings');
+    await v.click('ul li a >> nth=0');
+    await v.waitForSelector('text=by simulated camera');
+    await inject('Main Gate Exit', 'KA05NB7788');
+    await toast(a, 'checked out');
+    await v.reload();
+    await v.goto(BASE + '/park/bookings?x=1');
+    await v.click('button[role=tab]:has-text("past")');
+    await v.waitForSelector('li:has-text("KA05NB7788") >> text=Completed');
+    await vctx.close();
+    await ctx.close();
+  });
+
   console.log(results.join('\n'));
   console.log(errors.length ? 'BROWSER ERRORS:\n' + [...new Set(errors)].join('\n') : 'browser errors: none');
   await b.close();

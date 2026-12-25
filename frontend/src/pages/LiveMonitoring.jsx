@@ -113,7 +113,10 @@ export default function LiveMonitoring() {
   const doInject = async () => {
     try {
       const r = await post("/api/cameras/inject-detection", { ...inject, camera_id: Number(inject.camera_id), plate_number: inject.plate_number || null });
-      toast(`Result: ${r.status}${r.match ? ` (${r.match})` : ""}`, r.status === "ENTRY_CREATED" || r.status === "EXIT_RECORDED" ? "success" : "warning");
+      const bk = r.booking;
+      const bookingText = bk?.action === "CHECK_IN" ? ` · booking ${bk.code} checked in (slot ${bk.slot})`
+        : bk?.action === "CHECK_OUT" ? ` · booking ${bk.code} checked out` : bk?.action === "NO_BOOKING" ? " · no booking at this office" : "";
+      toast(`Result: ${r.status}${r.match ? ` (${r.match})` : ""}${bookingText}`, r.status === "ENTRY_CREATED" || r.status === "EXIT_RECORDED" ? "success" : "warning");
     } catch (e) {
       toast(e.message, "error");
     }

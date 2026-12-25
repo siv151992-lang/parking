@@ -4,7 +4,7 @@ import { Link, useNavigate, useParams } from "react-router-dom";
 import { ArrowLeft, CalendarPlus, ChevronRight, Printer, XCircle } from "lucide-react";
 import { useLiveRefresh } from "../lib/realtime";
 import type { Booking, Page } from "./api";
-import { STATUS_STYLE, VEHICLE_LABEL, fmtRange, hhmm, parkingApi, ymd } from "./api";
+import { METHOD_LABEL, STATUS_STYLE, VEHICLE_LABEL, fmtRange, hhmm, parkingApi, ymd } from "./api";
 import { QrImage } from "./components";
 import { useFetchT, useToastT } from "./hooks";
 import { Badge, Button, Modal, Plate, Spinner } from "./ui";
@@ -140,15 +140,15 @@ export function BookingDetail() {
           <div className="flex flex-col items-center gap-2">
             {active && b.qr ? <QrImage text={b.qr} /> : <div className="w-[220px] h-[220px] rounded-lg bg-slate-100 flex items-center justify-center text-sm text-slate-500 text-center p-4">No QR code: this booking is {STATUS_STYLE[b.status].label.toLowerCase()}</div>}
             <p className="font-mono text-lg font-bold tracking-widest">{b.code}</p>
-            {active && <p className="text-xs text-slate-500 text-center max-w-[220px]">Show this QR code (or tell the booking code) to security at the gate.</p>}
+            {active && <p className="text-xs text-slate-500 text-center max-w-[220px]">At gates with a plate camera you are checked in automatically. Otherwise show this QR code (or tell the booking code) to security.</p>}
           </div>
           <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 text-sm">
             <dt className="text-slate-500">When</dt><dd className="font-medium">{fmtRange(b.start_at, b.end_at)}</dd>
             <dt className="text-slate-500">Where</dt><dd>{b.office_name}{b.floor ? `, ${b.floor}` : ""}{b.zone ? `, zone ${b.zone}` : ""}, slot <b>{b.slot_code}</b></dd>
             <dt className="text-slate-500">Vehicle</dt><dd className="flex items-center gap-2"><Plate value={b.plate_number} /> {VEHICLE_LABEL[b.vehicle_type]}</dd>
             {b.visitor_name && <><dt className="text-slate-500">Visitor</dt><dd>{b.visitor_name}{b.visitor_phone ? ` · ${b.visitor_phone}` : ""}</dd></>}
-            {b.checked_in_at && <><dt className="text-slate-500">Checked in</dt><dd>{new Date(b.checked_in_at).toLocaleString()}</dd></>}
-            {b.checked_out_at && <><dt className="text-slate-500">Checked out</dt><dd>{new Date(b.checked_out_at).toLocaleString()}</dd></>}
+            {b.checked_in_at && <><dt className="text-slate-500">Checked in</dt><dd>{new Date(b.checked_in_at).toLocaleString()}{b.checkin_method ? ` · ${METHOD_LABEL[b.checkin_method]}` : ""}</dd></>}
+            {b.checked_out_at && <><dt className="text-slate-500">Checked out</dt><dd>{new Date(b.checked_out_at).toLocaleString()}{b.checkout_method ? ` · ${METHOD_LABEL[b.checkout_method]}` : ""}</dd></>}
             {b.status === "CANCELLED" && <><dt className="text-slate-500">Cancelled</dt><dd>{b.cancelled_at ? new Date(b.cancelled_at).toLocaleString() : ""}{b.cancel_reason ? ` · ${b.cancel_reason}` : ""}</dd></>}
             {b.status === "NO_SHOW" && <><dt className="text-slate-500">Released</dt><dd>Not checked in in time, so the slot was given back.</dd></>}
             {b.notes && <><dt className="text-slate-500">Note</dt><dd>{b.notes}</dd></>}

@@ -71,6 +71,27 @@ Overstays (still checked in 15 minutes after the end) raise one alert per bookin
 
 Icons: battery = EV charger, wheelchair = accessible, person = visitors only.
 
+## Automatic check-in with plate cameras
+
+Link the office's gate cameras to the office: **Cameras → edit the camera → Office (bookings)** (or the *Office* column / default office in **Add many**).
+
+* **Entry camera:** when it reads a vehicle number with a booking at that office that is due (from `booking_checkin_early_minutes` before the start until the end), the booking is **checked in**: no QR code, no guard action.
+* **Exit camera:** it **checks out** the vehicle's parked booking.
+* One OCR error is tolerated (B read as 8, O as 0, …), but only when exactly one booking matches; otherwise nothing happens and security can still check in by hand.
+* Each check-in / out records how it happened, shown on the booking, the Security Desk and Slot Bookings: **by security**, **by plate camera**, or **by simulated camera** (simulated cameras are always labelled, never shown as real).
+* Every automatic check-in / out is in the audit log (`BOOKING_AUTO_CHECK_IN` / `BOOKING_AUTO_CHECK_OUT`, with the plate read and the camera) and updates every open screen live.
+* The gate count (vehicles inside) works as before, alongside.
+
+| Setting | Default | Meaning |
+|---|---|---|
+| `anpr_booking_checkin` | true | Entry cameras check bookings in |
+| `anpr_booking_checkout` | true | Exit cameras check bookings out |
+| `anpr_alert_unbooked` | false | Alert security when an entry camera reads a vehicle without a booking at that office (one alert per vehicle per hour; never for simulated cameras) |
+
+**Try it without cameras:** with the demo data, the simulated *Main Gate Entry* / *Exit* cameras are Head Office's gate. **Live Cameras → Inject test vehicle**, choose *Main Gate Entry* and an employee's vehicle number whose booking starts within the hour (e.g. `KA05NB7788`): the result says *booking … checked in*.
+
+Real cameras need the plate-reading engine (`WITH_AI=true`, see the README).
+
 ## Not included yet
 
-Camera (ANPR) check-in for bookings, email / SMS notifications, and IoT slot sensors are planned next phases. The ANPR gate counting works as before and is independent of bookings.
+Email / SMS notifications and IoT slot sensors are planned next phases.

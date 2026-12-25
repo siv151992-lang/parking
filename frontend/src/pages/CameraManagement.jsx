@@ -11,7 +11,7 @@ const DEFAULT_ZONE = { polygon: [[0.05, 0.25], [0.95, 0.25], [0.95, 0.98], [0.05
 const EMPTY = {
   camera_code: "", name: "", ip_address: "", port: 554, onvif_port: 80, rtsp_url: "", username: "", password: "", location: "",
   direction: "ENTRY", is_simulated: false, is_enabled: true, cooldown_seconds: 60, min_plate_confidence: 0.6, sim_vehicles_per_minute: 4,
-  detection_zone: DEFAULT_ZONE, row_id: null,
+  detection_zone: DEFAULT_ZONE, row_id: null, office_id: null,
 };
 
 // RTSP path templates for common ANPR / IP camera brands
@@ -87,6 +87,8 @@ export default function CameraManagement() {
   const toast = useToast();
   const cams = useFetch(() => get("/api/cameras"), []);
   const rows = useFetch(() => get("/api/rows").catch(() => []), []);
+  // offices: a gate camera linked to one checks its bookings in / out from the plates it reads
+  const offices = useFetch(() => get("/api/offices", { include_inactive: true }).catch(() => []), []);
   const [form, setForm] = useState(null);
   const [saving, setSaving] = useState(false);
   const [test, setTest] = useState(null);
@@ -188,14 +190,18 @@ export default function CameraManagement() {
         {manage && <Button variant="secondary" icon={ListPlus} onClick={() => setBulk(true)}>Add many</Button>}
         {manage && <Button icon={Plus} onClick={() => openForm({})}>Add camera</Button>}
       </PageHeader>
-      <BulkCameras open={bulk} rows={rowList} onClose={() => setBulk(false)} onDone={() => { setBulk(false); cams.reload(); rows.reload(); }} />
+      <BulkCameras open={bulk} rows={rowList} offices={offices.data || []} onClose={() => setBulk(false)} onDone={() => { setBulk(false); cams.reload(); rows.reload(); }} />
 
       <Card bodyClass="p-0">
         <Table
           rows={cams.data}
           columns={[
             { key: "name", label: "Camera", render: (c) => <div><p className="font-medium text-slate-900 flex items-center gap-1.5">{c.name} <SimBadge show={c.is_simulated} /></p><p className="text-xs text-slate-500">{c.camera_code} · {c.location || "—"}</p></div> },
-            { key: "direction", label: "Position", render: (c) => <span className="text-sm whitespace-nowrap">{positionLabel(c, rowList)}</span> },
+            { key: "direction", label: "Position", render: (c) => (
+              <div className="text-sm whitespace-nowrap">{positionLabel(c, rowList)}
+                {c.office_id && <p className="text-[11px] text-emerald-700">Bookings: {(offices.data || []).find((o) => o.id === c.office_id)?.name || "office"}</p>}
+              </div>
+            ) },
             { key: "addr", label: "Address", render: (c) => <span className="text-xs font-mono">{c.is_simulated ? "sim://" : c.ip_address || "—"}</span> },
             { key: "status", label: "Status", render: (c) => <div><StatusBadge status={c.status} />{c.last_error && c.status !== "ONLINE" && <p className="text-[11px] text-red-600 max-w-[220px] truncate" title={c.last_error}>{c.last_error}</p>}</div> },
             { key: "rt", label: "Stream", render: (c) => <span className="text-xs tabular-nums">{c.runtime?.fps ? `${c.runtime.fps} fps · ${c.runtime.reconnects} reconnects` : "—"}</span> },
@@ -222,6 +228,13 @@ export default function CameraManagement() {
               <Field label="Camera position *" hint={rowList.length ? undefined : "Add rows under Parking Spaces to put cameras at row entrances"}>
                 <Select value={positionOf(form)} onChange={(e) => setPosition(e.target.value)} options={positions(rowList)} />
               </Field>
+              {!form.row_id && (offices.data || []).length > 0 && (
+                <Field label="Office (bookings)" className="sm:col-span-2"
+                  hint={form.office_id ? `Vehicles this camera reads are ${form.direction === "ENTRY" ? "checked in to" : "checked out of"} their booking at this office automatically` : "Link a gate camera to an office to check its bookings in / out automatically"}>
+                  <Select value={form.office_id ?? ""} onChange={(e) => set("office_id", e.target.value ? Number(e.target.value) : null)}
+                    options={[{ value: "", label: "None" }, ...offices.data.map((o) => ({ value: o.id, label: o.name }))]} />
+                </Field>
+              )}
             </div>
 
             {form.is_simulated ? (

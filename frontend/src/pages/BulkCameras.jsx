@@ -12,6 +12,7 @@ const FIELDS = [
   ["password", ["password", "pass", "pwd"]],
   ["rtsp_url", ["rtsp", "rtsp url", "url", "stream", "video address"]],
   ["location", ["location", "place", "area"]],
+  ["office", ["office", "building", "site"]],
 ];
 const ORDER = FIELDS.map(([k]) => k);
 const ORDER_NO_POSITION = ORDER.filter((k) => k !== "position");
@@ -85,11 +86,11 @@ const CONN = {
   other: ["amber", "Problem"],
 };
 
-export default function BulkCameras({ open, onClose, onDone, rows }) {
+export default function BulkCameras({ open, onClose, onDone, rows, offices = [] }) {
   const toast = useToast();
   const fileRef = useRef(null);
   const [text, setText] = useState("");
-  const [defaults, setDefaults] = useState({ username: "admin", password: "", position: "Gate in" });
+  const [defaults, setDefaults] = useState({ username: "admin", password: "", position: "Gate in", office_id: "" });
   const positionOptions = [
     { value: "Gate in", label: "Main gate · in" },
     { value: "Gate out", label: "Main gate · out" },
@@ -121,7 +122,7 @@ export default function BulkCameras({ open, onClose, onDone, rows }) {
     setBusy(true);
     try {
       const result = await post("/api/cameras/bulk", {
-        cameras, default_username: defaults.username, default_password: defaults.password, default_position: defaults.position, dry_run: true, check_connection: checkConn,
+        cameras, default_username: defaults.username, default_password: defaults.password, default_position: defaults.position, default_office_id: defaults.office_id ? Number(defaults.office_id) : null, dry_run: true, check_connection: checkConn,
       });
       setReview({ cameras, result });
     } catch (e) {
@@ -137,7 +138,7 @@ export default function BulkCameras({ open, onClose, onDone, rows }) {
       // keep the video addresses the check found
       const list = review.cameras.map((c, i) => ({ ...c, rtsp_url: review.result.lines[i]?.rtsp_url || c.rtsp_url || "" }));
       const r = await post("/api/cameras/bulk", {
-        cameras: list, default_username: defaults.username, default_password: defaults.password, default_position: defaults.position, dry_run: false, check_connection: false,
+        cameras: list, default_username: defaults.username, default_password: defaults.password, default_position: defaults.position, default_office_id: defaults.office_id ? Number(defaults.office_id) : null, dry_run: false, check_connection: false,
       });
       toast(`Added ${r.created} camera${r.created === 1 ? "" : "s"}${r.skipped ? ` · ${r.skipped} skipped` : ""}`, "success");
       reset();
@@ -190,6 +191,12 @@ export default function BulkCameras({ open, onClose, onDone, rows }) {
             <Field label="Username for all cameras"><Input value={defaults.username} onChange={(e) => setDefaults({ ...defaults, username: e.target.value })} autoComplete="off" /></Field>
             <Field label="Password for all cameras"><Input type="password" value={defaults.password} onChange={(e) => setDefaults({ ...defaults, password: e.target.value })} autoComplete="new-password" /></Field>
             <Field label="Default position"><Select value={defaults.position} onChange={(e) => setDefaults({ ...defaults, position: e.target.value })} options={positionOptions} /></Field>
+            {offices.length > 0 && (
+              <Field label="Office (bookings)" hint="Gate cameras check this office's bookings in / out">
+                <Select value={defaults.office_id} onChange={(e) => setDefaults({ ...defaults, office_id: e.target.value })}
+                  options={[{ value: "", label: "None" }, ...offices.map((o) => ({ value: o.id, label: o.name }))]} />
+              </Field>
+            )}
             <label className="flex items-center gap-2 text-sm pb-2 sm:col-span-2 lg:col-span-4"><input type="checkbox" checked={checkConn} onChange={(e) => setCheckConn(e.target.checked)} /> Check each camera answers</label>
           </div>
         </div>
@@ -206,7 +213,7 @@ export default function BulkCameras({ open, onClose, onDone, rows }) {
               columns={[
                 { key: "line", label: "#", render: (l) => <span className="text-xs text-slate-400 tabular-nums">{l.line}</span> },
                 { key: "name", label: "Camera", render: (l) => <div><p className="font-medium text-slate-900">{l.name || "—"}</p><p className="text-[11px] text-slate-500">{l.camera_code || ""}</p></div> },
-                { key: "position", label: "Position", render: (l) => <span className="text-sm whitespace-nowrap">{l.position || "—"}</span> },
+                { key: "position", label: "Position", render: (l) => <div className="text-sm whitespace-nowrap">{l.position || "—"}{l.office && <p className="text-[11px] text-emerald-700">Bookings: {l.office}</p>}</div> },
                 { key: "ip_address", label: "IP", render: (l) => <span className="font-mono text-xs">{l.ip_address || "—"}</span> },
                 { key: "connection", label: "Camera check", render: (l) => {
                   if (!l.connection) return <span className="text-xs text-slate-400">{l.errors.length ? "" : "not checked"}</span>;

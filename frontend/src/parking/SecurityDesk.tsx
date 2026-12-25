@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Camera, CameraOff, LogIn, LogOut, Search } from "lucide-react";
 import { useLiveRefresh } from "../lib/realtime";
 import type { Availability, Booking, OfficeSummary, Page } from "./api";
-import { STATUS_STYLE, VEHICLE_LABEL, fmtRange, parkingApi, ymd } from "./api";
+import { METHOD_LABEL, STATUS_STYLE, VEHICLE_LABEL, fmtRange, parkingApi, ymd } from "./api";
 import { SlotGrid, SlotLegend } from "./components";
 import { useFetchT, useToastT } from "./hooks";
 import { BookingStatusBadge } from "./MyBookings";
@@ -207,7 +207,8 @@ export default function SecurityDesk() {
                   <span className="w-12 font-semibold text-navy-900">{b.slot_code}</span>
                   <div className="min-w-0 flex-1">
                     <Plate value={b.plate_number} />
-                    <p className="text-xs text-slate-500 truncate">{b.visitor_name ? `Visitor ${b.visitor_name}` : b.user_name} · {fmtRange(b.start_at, b.end_at)}</p>
+                    <p className="text-xs text-slate-500 truncate">{b.visitor_name ? `Visitor ${b.visitor_name}` : b.user_name} · {fmtRange(b.start_at, b.end_at)}
+                      {b.checkin_method?.startsWith("ANPR") && b.status === "CHECKED_IN" ? ` · ${METHOD_LABEL[b.checkin_method]}` : ""}</p>
                   </div>
                   {b.status === "CONFIRMED" && <Button size="sm" variant="success" disabled={busy} onClick={() => act(b, "in")}>Check in</Button>}
                   {b.status === "CHECKED_IN" && <Button size="sm" disabled={busy} onClick={() => act(b, "out")}>Check out</Button>}
