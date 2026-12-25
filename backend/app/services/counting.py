@@ -341,8 +341,17 @@ def _process(db: Session, camera_id: int | None, ev: DetectionEvent) -> dict:
             return {"status": DetectionStatus.COOLDOWN, "detection_id": det.id, "plate": plate}
 
     if direction == Direction.ENTRY:
-        return _process_entry(db, cfg, camera, ev, direction, stored_plate, plate_ok, low_conf_text, source)
-    return _process_exit(db, cfg, camera, ev, direction, stored_plate, plate_ok, low_conf_text, source)
+        result = _process_entry(db, cfg, camera, ev, direction, stored_plate, plate_ok, low_conf_text, source)
+    else:
+        result = _process_exit(db, cfg, camera, ev, direction, stored_plate, plate_ok, low_conf_text, source)
+    # office gate camera: check the vehicle's booking in / out (same transaction)
+    if plate_ok and camera is not None and camera.office_id:
+        from . import bookings as booking_service  # local import: bookings imports this module's siblings
+        booking = booking_service.camera_event(db, camera, stored_plate, direction, ev.timestamp,
+                                               is_simulated=ev.is_simulated, detection_id=result.get("detection_id"))
+        if booking:
+            result["booking"] = booking
+    return result
 
 
 def _process_entry(db, cfg, camera, ev, direction, plate, plate_ok, low_conf_text, source):

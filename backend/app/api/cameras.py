@@ -15,7 +15,7 @@ from ..anpr.tracker import DEFAULT_ZONE
 from ..config import settings
 from ..database import get_db
 from ..deps import client_ip, require
-from ..models import Camera, CameraStatus, Direction, ParkingRow
+from ..models import Camera, CameraStatus, Direction, Office, ParkingRow
 from ..schemas import CameraCreate, CameraUpdate, OnvifProbeIn, SimulateDetectionIn, TestStreamIn
 from ..serializers import camera_out
 from ..services import events
@@ -41,6 +41,11 @@ def list_cameras(db: Session = Depends(get_db), _=Depends(require("cameras.view"
 def get_camera(cid: int, db: Session = Depends(get_db), _=Depends(require("cameras.view"))):
     c = _get(db, cid)
     return camera_out(c, camera_manager.runtime(c.id))
+
+
+def _office_ok(db: Session, office_id: int | None):
+    if office_id is not None and db.get(Office, office_id) is None:
+        raise HTTPException(400, "Office not found")
 
 
 def _row(db: Session, row_id: int | None) -> ParkingRow | None:
@@ -83,6 +88,7 @@ def _working_url(rtsp_url: str, username: str, password: str) -> str:
 @router.post("", status_code=201)
 def create_camera(body: CameraCreate, request: Request, db: Session = Depends(get_db), user=Depends(require("cameras.manage"))):
     row = _row(db, body.row_id)
+    _office_ok(db, body.office_id)
     if not body.camera_code.strip():
         body.camera_code = _next_code(db, body.direction, row)
     if db.query(Camera).filter(Camera.camera_code == body.camera_code).first():
@@ -120,6 +126,8 @@ def update_camera(cid: int, body: CameraUpdate, request: Request, db: Session = 
         changes.pop("camera_code")
     if "row_id" in changes:
         _row(db, changes["row_id"])
+    if "office_id" in changes:
+        _office_ok(db, changes["office_id"])
     if changes.get("rtsp_url"):
         changes["rtsp_url"], url_user, url_pw = split_credentials(changes["rtsp_url"])
         if url_user:

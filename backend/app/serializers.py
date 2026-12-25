@@ -52,6 +52,7 @@ def camera_out(c: Camera, runtime: dict | None = None) -> dict:
         "min_plate_confidence": c.min_plate_confidence,
         "sim_vehicles_per_minute": c.sim_vehicles_per_minute,
         "row_id": c.row_id,
+        "office_id": c.office_id,
         "status": c.status,
         "last_seen_at": c.last_seen_at,
         "last_detection_at": c.last_detection_at,
@@ -202,6 +203,8 @@ def booking_out(b, include_qr: bool = False) -> dict:
         "visitor_name": b.visitor_name, "visitor_phone": b.visitor_phone,
         "start_at": b.start_at, "end_at": b.end_at,
         "checked_in_at": b.checked_in_at, "checked_out_at": b.checked_out_at,
+        "checkin_method": b.checkin_method, "checkout_method": b.checkout_method,
+        "checkin_camera_id": b.checkin_camera_id, "checkout_camera_id": b.checkout_camera_id,
         "cancelled_at": b.cancelled_at, "cancel_reason": b.cancel_reason, "notes": b.notes,
         "created_at": b.created_at,
     }

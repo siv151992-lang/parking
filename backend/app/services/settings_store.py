@@ -36,6 +36,10 @@ DEFAULTS: dict = {
     "booking_checkin_early_minutes": 60,
     "visitor_bookings_enabled": True,
     "employee_signup_domains": "",
+    # plate cameras and bookings
+    "anpr_booking_checkin": True,
+    "anpr_booking_checkout": True,
+    "anpr_alert_unbooked": False,
 }
 
 DESCRIPTIONS = {
@@ -62,6 +66,9 @@ DESCRIPTIONS = {
     "booking_no_show_minutes": "A reservation not checked in this many minutes after its start is released (no-show)",
     "booking_checkin_early_minutes": "How early before the start a vehicle can be checked in",
     "visitor_bookings_enabled": "Employees may reserve a slot for a visitor",
+    "anpr_booking_checkin": "An office's entry plate camera checks in a booking of the vehicle it reads (within the check-in window)",
+    "anpr_booking_checkout": "An office's exit plate camera checks out the parked booking of the vehicle it reads",
+    "anpr_alert_unbooked": "Alert security when an office's entry camera reads a vehicle that has no booking there",
     "employee_signup_domains": "Email domains allowed to self-register, comma-separated (e.g. company.com). Empty: only admins create employee accounts",
 }
 

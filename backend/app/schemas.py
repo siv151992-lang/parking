@@ -77,6 +77,7 @@ class CameraBase(BaseModel):
     min_plate_confidence: float = Field(0.6, ge=0.0, le=1.0)
     sim_vehicles_per_minute: float = Field(4.0, gt=0, le=60)
     row_id: int | None = None  # None: main gate camera; set: camera at the entrance of a parking row
+    office_id: int | None = None  # gate camera of an office: checks bookings in (ENTRY) / out (EXIT)
 
 
 class CameraCreate(CameraBase):
@@ -101,6 +102,7 @@ class CameraUpdate(BaseModel):
     min_plate_confidence: float | None = Field(None, ge=0.0, le=1.0)
     sim_vehicles_per_minute: float | None = Field(None, gt=0, le=60)
     row_id: int | None = None
+    office_id: int | None = None
 
 
 class OnvifProbeIn(BaseModel):

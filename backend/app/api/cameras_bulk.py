@@ -20,7 +20,7 @@ from ..anpr.sources import build_stream_url, split_credentials
 from ..anpr.tracker import DEFAULT_ZONE
 from ..database import get_db
 from ..deps import client_ip, require
-from ..models import Camera, CameraStatus, Direction, ParkingRow
+from ..models import Camera, CameraStatus, Direction, Office, ParkingRow
 from ..services import events
 from ..services.audit import audit
 from .cameras import _next_code
@@ -42,12 +42,14 @@ class BulkCamera(BaseModel):
     password: str = ""
     rtsp_url: str = ""
     location: str = ""
+    office: str = ""  # optional: office name; the camera then checks that office's bookings in / out
 
 
 class BulkIn(BaseModel):
     cameras: list[BulkCamera] = Field(max_length=MAX_LINES)
     default_username: str = ""
     default_password: str = ""
+    default_office_id: int | None = None  # office for lines without one
     default_position: str = "Gate in"  # used for lines without a position that the name doesn't explain
     dry_run: bool = True
     check_connection: bool = True
@@ -97,6 +99,8 @@ def check_connection(rtsp_url: str, username: str, password: str) -> dict:
 
 def _validate(db: Session, body: BulkIn) -> list[dict]:
     rows = db.query(ParkingRow).all()
+    offices = {o.name.strip().lower(): o for o in db.query(Office).all()}
+    default_office = db.get(Office, body.default_office_id) if body.default_office_id else None
     existing_urls = {c.rtsp_url.strip().lower() for c in db.query(Camera).all() if c.rtsp_url}
     existing_names = {c.name.strip().lower() for c in db.query(Camera).all()}
     seen_urls, seen_names, reserved = set(), set(), set()
@@ -105,7 +109,14 @@ def _validate(db: Session, body: BulkIn) -> list[dict]:
         r = {"line": i, "errors": [], "warnings": [], "name": c.name.strip(), "location": c.location.strip(),
              "ip_address": c.ip_address.strip(), "username": (c.username or body.default_username).strip(),
              "password": c.password or body.default_password, "row_id": None, "row": None, "direction": None,
-             "position": None, "camera_code": None, "connection": None, "message": None}
+             "position": None, "camera_code": None, "connection": None, "message": None,
+             "office_id": default_office.id if default_office else None, "office": default_office.name if default_office else None}
+        if c.office.strip():
+            o = offices.get(c.office.strip().lower())
+            if o is None:
+                r["errors"].append(f"Unknown office '{c.office.strip()}'. Add it under Offices & Slots first")
+            else:
+                r["office_id"], r["office"] = o.id, o.name
         if not r["name"]:
             r["errors"].append("Name is missing")
         elif r["name"].lower() in seen_names:
@@ -180,7 +191,7 @@ def bulk_cameras(body: BulkIn, request: Request, db: Session = Depends(get_db), 
     for r in valid:
         cam = Camera(camera_code=r["camera_code"], name=r["name"], location=r["location"], ip_address=r["ip_address"],
                      port=urlparse(r["rtsp_url"]).port or 554, rtsp_url=r["rtsp_url"], username=r["username"],
-                     password=r["password"] or "", direction=r["direction"], row_id=r["row_id"], is_simulated=False,
+                     password=r["password"] or "", direction=r["direction"], row_id=r["row_id"], office_id=r["office_id"], is_simulated=False,
                      is_enabled=True, detection_zone=DEFAULT_ZONE, status=CameraStatus.OFFLINE)
         db.add(cam)
         db.flush()

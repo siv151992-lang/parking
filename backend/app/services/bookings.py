@@ -24,6 +24,9 @@ from sqlalchemy.orm import Session
 from ..models import (
     AlertType,
     BookingStatus,
+    Camera,
+    CheckMethod,
+    Direction,
     Office,
     OfficeFloor,
     OfficeZone,
@@ -39,7 +42,7 @@ from ..models import (
 from . import events, settings_store
 from .alerts import create_alert
 from .audit import audit
-from .plates import normalize_plate
+from .plates import normalize_plate, plate_distance
 from .timeutil import ensure_aware, facility_tz, utcnow
 
 _lock = threading.RLock()
@@ -394,6 +397,7 @@ def check_in(db: Session, b: SlotBooking, guard: User, ip: str | None = None) ->
         if v["action"] != "CHECK_IN":
             raise BookingError(v["message"], 409)
         b.status, b.checked_in_at, b.handled_by_id = BookingStatus.CHECKED_IN, utcnow(), guard.id
+        b.checkin_method, b.checkin_camera_id = CheckMethod.SECURITY, None
         audit(db, guard, "BOOKING_CHECK_IN", "booking", b.id, {"code": b.code, "plate": b.plate_number}, ip)
         _emit(db, b)
         db.commit()
@@ -405,10 +409,93 @@ def check_out(db: Session, b: SlotBooking, guard: User, ip: str | None = None) -
         if b.status != BookingStatus.CHECKED_IN:
             raise BookingError("This vehicle is not checked in", 409)
         b.status, b.checked_out_at, b.handled_by_id = BookingStatus.COMPLETED, utcnow(), guard.id
+        b.checkout_method, b.checkout_camera_id = CheckMethod.SECURITY, None
         audit(db, guard, "BOOKING_CHECK_OUT", "booking", b.id, {"code": b.code, "plate": b.plate_number}, ip)
         _emit(db, b)
         db.commit()
         return b
+
+
+# --------------------------------------------------- plate cameras (ANPR)
+def _match_plate(candidates: list[SlotBooking], plate: str, max_d: int) -> tuple[SlotBooking | None, bool]:
+    """The booking whose vehicle number equals the read plate; otherwise the only one within
+    `max_d` OCR errors (an ambiguous fuzzy match is not used). Returns (booking, fuzzy)."""
+    exact = [b for b in candidates if b.plate_number == plate]
+    if exact:
+        return min(exact, key=lambda b: ensure_aware(b.start_at)), False
+    if max_d <= 0:
+        return None, False
+    near = [(plate_distance(plate, b.plate_number), b) for b in candidates
+            if b.plate_number and abs(len(b.plate_number) - len(plate)) <= max_d]
+    near = [(d, b) for d, b in near if d <= max_d]
+    if not near:
+        return None, False
+    best = min(d for d, _ in near)
+    hits = {b.plate_number for d, b in near if d == best}
+    if len(hits) != 1:
+        return None, False
+    return min((b for d, b in near if d == best), key=lambda b: ensure_aware(b.start_at)), True
+
+
+def camera_event(db: Session, camera: Camera | None, plate: str | None, direction: str, ts: datetime, *,
+                 is_simulated: bool = False, detection_id: int | None = None) -> dict | None:
+    """A plate read by an office's gate camera. Entry: check in the vehicle's booking that is due now.
+    Exit: check out its parked booking. Runs inside the counting transaction (no commit here).
+    Simulated cameras are labelled ANPR_SIM so their actions are never mistaken for real ones."""
+    if camera is None or not camera.office_id or not plate or camera.row_id:
+        return None
+    cfg = settings_store.get_all(db)
+    ts = ensure_aware(ts)
+    max_d = int(cfg["fuzzy_max_distance"]) if cfg["fuzzy_match_enabled"] else 0
+    method = CheckMethod.ANPR_SIM if is_simulated else CheckMethod.ANPR
+    with _lock:
+        if direction == Direction.ENTRY:
+            if not cfg["anpr_booking_checkin"]:
+                return None
+            early = timedelta(minutes=int(cfg["booking_checkin_early_minutes"]))
+            due = (db.query(SlotBooking)
+                   .filter(SlotBooking.office_id == camera.office_id, SlotBooking.status == BookingStatus.CONFIRMED,
+                           SlotBooking.start_at <= ts + early, SlotBooking.end_at > ts)
+                   .with_for_update().all())
+            b, fuzzy = _match_plate(due, plate, max_d)
+            if b is None:
+                parked = db.query(SlotBooking.id).filter(
+                    SlotBooking.office_id == camera.office_id, SlotBooking.plate_number == plate,
+                    SlotBooking.status == BookingStatus.CHECKED_IN).first()
+                if parked:
+                    return {"action": "ALREADY_PARKED", "booking_id": parked[0]}
+                if cfg["anpr_alert_unbooked"] and not is_simulated:
+                    create_alert(db, AlertType.SUSPICIOUS_VEHICLE, Severity.WARNING,
+                                 f"Vehicle without a booking: {plate}",
+                                 f"{plate} entered at {camera.name} and has no booking at this office right now.",
+                                 camera_id=camera.id, detection_id=detection_id, plate_number=plate,
+                                 data={"reason": "unbooked", "office_id": camera.office_id}, dedupe_seconds=3600)
+                return {"action": "NO_BOOKING"}
+            b.status, b.checked_in_at, b.handled_by_id = BookingStatus.CHECKED_IN, ts, None
+            b.checkin_method, b.checkin_camera_id = method, camera.id
+            audit(db, None, "BOOKING_AUTO_CHECK_IN", "booking", b.id,
+                  {"code": b.code, "camera": camera.camera_code, "read": plate, "booked": b.plate_number,
+                   "fuzzy": fuzzy, "simulated": is_simulated})
+            _emit(db, b)
+            return {"action": "CHECK_IN", "booking_id": b.id, "code": b.code, "slot": b.slot_code, "fuzzy": fuzzy}
+
+        if direction == Direction.EXIT:
+            if not cfg["anpr_booking_checkout"]:
+                return None
+            parked = (db.query(SlotBooking)
+                      .filter(SlotBooking.office_id == camera.office_id, SlotBooking.status == BookingStatus.CHECKED_IN)
+                      .with_for_update().all())
+            b, fuzzy = _match_plate(parked, plate, max_d)
+            if b is None:
+                return {"action": "NO_BOOKING"}
+            b.status, b.checked_out_at, b.handled_by_id = BookingStatus.COMPLETED, ts, None
+            b.checkout_method, b.checkout_camera_id = method, camera.id
+            audit(db, None, "BOOKING_AUTO_CHECK_OUT", "booking", b.id,
+                  {"code": b.code, "camera": camera.camera_code, "read": plate, "booked": b.plate_number,
+                   "fuzzy": fuzzy, "simulated": is_simulated})
+            _emit(db, b)
+            return {"action": "CHECK_OUT", "booking_id": b.id, "code": b.code, "slot": b.slot_code, "fuzzy": fuzzy}
+    return None
 
 
 # ---------------------------------------------------------- maintenance

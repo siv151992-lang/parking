@@ -175,6 +175,12 @@ class SlotStatus:
     OUT_OF_SERVICE = "OUT_OF_SERVICE"
 
 
+class CheckMethod:
+    SECURITY = "SECURITY"
+    ANPR = "ANPR"
+    ANPR_SIM = "ANPR_SIM"
+
+
 class BookingStatus:
     CONFIRMED = "CONFIRMED"      # reserved, not arrived yet
     CHECKED_IN = "CHECKED_IN"    # vehicle is in the slot
@@ -243,6 +249,8 @@ class Camera(TimestampMixin, Base):
     sim_vehicles_per_minute: Mapped[float] = mapped_column(Float, default=4.0, nullable=False)
     # None: main gate camera (counts the whole car park). Set: camera at the entrance of one row.
     row_id: Mapped[int | None] = mapped_column(ForeignKey("parking_rows.id", ondelete="SET NULL"), index=True)
+    # Gate camera of an office: plates it reads check that office's bookings in (ENTRY) or out (EXIT)
+    office_id: Mapped[int | None] = mapped_column(ForeignKey("offices.id", ondelete="SET NULL"), index=True)
 
     status: Mapped[str] = mapped_column(String(16), default=CameraStatus.OFFLINE, nullable=False)
     last_seen_at: Mapped[datetime | None] = mapped_column(UTCDateTime())
@@ -546,6 +554,11 @@ class SlotBooking(TimestampMixin, Base):
     checked_in_at: Mapped[datetime | None] = mapped_column(UTCDateTime())
     checked_out_at: Mapped[datetime | None] = mapped_column(UTCDateTime())
     handled_by_id: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))  # guard at check-in/out
+    # how the check-in / check-out happened: SECURITY (desk), ANPR (plate camera), ANPR_SIM (simulated camera)
+    checkin_method: Mapped[str | None] = mapped_column(String(12))
+    checkout_method: Mapped[str | None] = mapped_column(String(12))
+    checkin_camera_id: Mapped[int | None] = mapped_column(ForeignKey("cameras.id", ondelete="SET NULL"))
+    checkout_camera_id: Mapped[int | None] = mapped_column(ForeignKey("cameras.id", ondelete="SET NULL"))
     cancelled_at: Mapped[datetime | None] = mapped_column(UTCDateTime())
     cancel_reason: Mapped[str] = mapped_column(String(255), default="", nullable=False)
     notes: Mapped[str] = mapped_column(String(500), default="", nullable=False)

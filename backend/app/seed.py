@@ -195,6 +195,11 @@ def seed_offices(db, rng: random.Random):
                                plate_number=v.plate_number, vehicle_type=v.vehicle_type, start_at=start, end_at=end,
                                status=status, checked_in_at=start if status == BookingStatus.CHECKED_IN else None))
             db.flush()
+    # demo: the simulated main gate cameras are Head Office's gate (their check-ins are labelled "simulated camera")
+    for code in ("CAM-EN-01", "CAM-EX-01"):
+        cam = db.query(Camera).filter(Camera.camera_code == code).first()
+        if cam and cam.office_id is None:
+            cam.office_id = hq.id
     db.commit()
     print(f"Office parking: {len(OFFICES)} offices, {len(EMPLOYEES)} employees (password {EMPLOYEE_PASSWORD})")
 
