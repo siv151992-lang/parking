@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Bar, BarChart, CartesianGrid, Legend, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { FileSpreadsheet, FileText, FileType2 } from "lucide-react";
+import { useAuth } from "../lib/auth";
 import { download, get } from "../lib/api";
 import { daysAgoISO, todayISO } from "../lib/format";
 import { Button, Card, Field, Input, PageHeader, Select, SERIES, Spinner, Table, useFetch, useToast } from "../components/ui";
@@ -58,6 +59,7 @@ function ReportChart({ rep }) {
 }
 
 export default function Reports() {
+  const { user } = useAuth();
   const toast = useToast();
   const types = useFetch(() => get("/api/reports/types"), []);
   const [q, setQ] = useState({ type: "hourly", start: todayISO(), end: todayISO(), include_simulated: "true" });
@@ -107,9 +109,11 @@ export default function Reports() {
           {RANGE.includes(q.type) && (
             <Field label="To"><Input type="date" value={q.end} max={todayISO()} onChange={(e) => setQ({ ...q, end: e.target.value })} /></Field>
           )}
-          <Field label="Data source">
-            <Select value={q.include_simulated} onChange={(e) => setQ({ ...q, include_simulated: e.target.value })} options={[{ value: "true", label: "Real + simulated" }, { value: "false", label: "Real cameras only" }]} />
-          </Field>
+          {user.simulation && (
+            <Field label="Data source">
+              <Select value={q.include_simulated} onChange={(e) => setQ({ ...q, include_simulated: e.target.value })} options={[{ value: "true", label: "Real + simulated" }, { value: "false", label: "Real cameras only" }]} />
+            </Field>
+          )}
         </div>
       </Card>
 

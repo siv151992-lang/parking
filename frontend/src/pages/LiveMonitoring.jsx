@@ -94,7 +94,7 @@ function CameraTile({ cam, onExpand }) {
 }
 
 export default function LiveMonitoring() {
-  const { can } = useAuth();
+  const { can, user } = useAuth();
   const toast = useToast();
   const cams = useFetch(() => get("/api/cameras"), []);
   const feed = useFetch(() => get("/api/dashboard/recent-detections", { limit: 25 }), []);
@@ -135,7 +135,7 @@ export default function LiveMonitoring() {
             <button key={n} onClick={() => setCols(n)} className={`px-2.5 py-1.5 ${cols === n ? "bg-navy-900 text-white" : "text-slate-600 hover:bg-slate-50"}`} aria-label={`${n} columns`}><I size={14} /></button>
           ))}
         </div>
-        {can("cameras.manage") && (
+        {user.simulation && can("cameras.manage") && (
           <Button size="sm" variant="secondary" icon={Syringe} onClick={() => setInject({ camera_id: cams.data[0]?.id || "", plate_number: "", vehicle_type: "CAR", plate_confidence: 0.92 })}>
             Inject test vehicle
           </Button>

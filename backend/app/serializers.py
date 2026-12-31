@@ -1,5 +1,6 @@
 """Model -> JSON dict serializers shared by REST and WebSocket payloads."""
 from .anpr.sources import split_credentials
+from .config import settings
 from .models import (
     Camera,
     EntryTransaction,
@@ -29,6 +30,7 @@ def user_out(u: User) -> dict:
         "last_login_at": u.last_login_at,
         "created_at": u.created_at,
         "permissions": permissions_for(u.role),
+        "simulation": settings.SIMULATION_ENABLED,  # show the simulation tools
     }
 
 

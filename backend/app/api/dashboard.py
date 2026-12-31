@@ -6,6 +6,7 @@ from sqlalchemy.orm import Session
 
 from ..anpr.engine import ANPREngine
 from ..anpr.manager import camera_manager
+from ..config import settings
 from ..database import get_db
 from ..deps import require
 from ..models import (
@@ -44,7 +45,7 @@ def compute_stats(db: Session) -> dict:
     det_today = db.query(VehicleDetection.status, func.count(VehicleDetection.id)).filter(
         VehicleDetection.detected_at >= s, VehicleDetection.detected_at < e).group_by(VehicleDetection.status).all()
     det_counts = dict(det_today)
-    cams = db.query(Camera).all()
+    cams = [c for c in db.query(Camera).all() if settings.SIMULATION_ENABLED or not c.is_simulated]
     occ = snapshot(db)
     return {
         "entries_today": entries_today,

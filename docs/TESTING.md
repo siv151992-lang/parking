@@ -1,6 +1,6 @@
 # Testing
 
-## Automated tests (118 tests)
+## Automated tests (121 tests)
 
 ```bash
 cd backend

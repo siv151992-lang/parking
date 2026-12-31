@@ -11,6 +11,7 @@ const vtOptions = [{ value: "", label: "All types" }, ...Object.entries(VEHICLE_
 const srcOptions = [{ value: "", label: "All sources" }, { value: "ANPR", label: "ANPR camera" }, { value: "SIMULATED", label: "Simulated" }, { value: "MANUAL", label: "Manual" }, { value: "SYSTEM", label: "System" }];
 
 function Filters({ f, setF, cams, statusOptions }) {
+  const { user } = useAuth();
   const upd = (k) => (e) => setF({ ...f, [k]: e.target.value, page: 1 });
   return (
     <div className="grid grid-cols-2 md:grid-cols-4 xl:grid-cols-7 gap-2 p-3 border-b border-slate-100">
@@ -22,7 +23,7 @@ function Filters({ f, setF, cams, statusOptions }) {
       <Input type="date" value={f.end} onChange={upd("end")} aria-label="To date" />
       <Select value={f.camera_id} onChange={upd("camera_id")} options={[{ value: "", label: "All cameras" }, ...cams.map((c) => ({ value: c.id, label: c.name }))]} />
       <Select value={f.vehicle_type} onChange={upd("vehicle_type")} options={vtOptions} />
-      <Select value={f.source} onChange={upd("source")} options={srcOptions} />
+      <Select value={f.source} onChange={upd("source")} options={srcOptions.filter((o) => user.simulation || o.value !== "SIMULATED")} />
       <Select value={f.status} onChange={upd("status")} options={statusOptions} />
     </div>
   );
@@ -84,7 +85,7 @@ export function VehicleEntry() {
 
   return (
     <div className="space-y-5">
-      <PageHeader title="Vehicle Entry" subtitle="Every entry transaction, from ANPR cameras, simulation or manual input">
+      <PageHeader title="Vehicle Entry" subtitle="Every entry transaction, from ANPR cameras or manual input">
         {can("transactions.manual") && <Button icon={Plus} onClick={() => setManual({ plate_number: "", vehicle_type: "CAR", timestamp: "", camera_id: "", notes: "" })}>Manual entry</Button>}
       </PageHeader>
       <Card bodyClass="p-0">

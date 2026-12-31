@@ -25,6 +25,11 @@ from ..services.counting import DetectionEvent, process_detection
 router = APIRouter(prefix="/api/cameras", tags=["Cameras"])
 
 
+def _simulation_ok(simulated: bool | None):
+    if simulated and not settings.SIMULATION_ENABLED:
+        raise HTTPException(403, "Simulation is switched off (SIMULATION_ENABLED)")
+
+
 def _get(db: Session, cid: int) -> Camera:
     cam = db.get(Camera, cid)
     if not cam:
@@ -34,7 +39,10 @@ def _get(db: Session, cid: int) -> Camera:
 
 @router.get("")
 def list_cameras(db: Session = Depends(get_db), _=Depends(require("cameras.view"))):
-    return [camera_out(c, camera_manager.runtime(c.id)) for c in db.query(Camera).order_by(Camera.id).all()]
+    q = db.query(Camera).order_by(Camera.id)
+    if not settings.SIMULATION_ENABLED:
+        q = q.filter(Camera.is_simulated.is_(False))
+    return [camera_out(c, camera_manager.runtime(c.id)) for c in q.all()]
 
 
 @router.get("/{cid}")
@@ -87,6 +95,7 @@ def _working_url(rtsp_url: str, username: str, password: str) -> str:
 
 @router.post("", status_code=201)
 def create_camera(body: CameraCreate, request: Request, db: Session = Depends(get_db), user=Depends(require("cameras.manage"))):
+    _simulation_ok(body.is_simulated)
     row = _row(db, body.row_id)
     _office_ok(db, body.office_id)
     if not body.camera_code.strip():
@@ -118,6 +127,7 @@ def create_camera(body: CameraCreate, request: Request, db: Session = Depends(ge
 def update_camera(cid: int, body: CameraUpdate, request: Request, db: Session = Depends(get_db), user=Depends(require("cameras.manage"))):
     cam = _get(db, cid)
     changes = body.model_dump(exclude_unset=True)
+    _simulation_ok(changes.get("is_simulated"))
     if "camera_code" in changes and db.query(Camera).filter(Camera.camera_code == changes["camera_code"], Camera.id != cid).first():
         raise HTTPException(409, "Camera ID already exists")
     if "password" in changes and not changes["password"]:
@@ -270,6 +280,7 @@ def onvif_probe(body: OnvifProbeIn, _=Depends(require("cameras.manage"))):
 @router.post("/inject-detection")
 def inject_detection(body: SimulateDetectionIn, request: Request, db: Session = Depends(get_db), user=Depends(require("cameras.manage"))):
     """Testing tool: push one SIMULATED vehicle pass through a camera's counting pipeline."""
+    _simulation_ok(True)
     cam = _get(db, body.camera_id)
     ev = DetectionEvent(plate_text=body.plate_number, plate_confidence=body.plate_confidence if body.plate_number else 0.0,
                         vehicle_type=body.vehicle_type, vehicle_confidence=0.95, is_simulated=True, direction=cam.direction,

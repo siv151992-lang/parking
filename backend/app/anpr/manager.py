@@ -2,6 +2,7 @@
 import logging
 import threading
 
+from ..config import settings
 from ..database import SessionLocal
 from ..models import Camera, CameraStatus
 from .worker import CameraWorker
@@ -19,7 +20,7 @@ class CameraManager:
         try:
             cams = db.query(Camera).all()
             for cam in cams:
-                if cam.is_enabled:
+                if cam.is_enabled and (settings.SIMULATION_ENABLED or not cam.is_simulated):
                     self.start(cam.id)
                 else:
                     cam.status = CameraStatus.DISABLED
@@ -50,7 +51,7 @@ class CameraManager:
         db = SessionLocal()
         try:
             cam = db.get(Camera, camera_id)
-            enabled = cam is not None and cam.is_enabled
+            enabled = cam is not None and cam.is_enabled and (settings.SIMULATION_ENABLED or not cam.is_simulated)
             if cam is not None and not enabled:
                 cam.status = CameraStatus.DISABLED
                 db.commit()

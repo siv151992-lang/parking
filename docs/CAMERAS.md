@@ -60,7 +60,7 @@ Rules that keep row counts correct:
 
 ## Simulation mode (no hardware)
 
-Choose **Simulated camera** when adding a camera. The simulator renders a gate lane with vehicles carrying readable plates, and feeds the *same* tracker and counting pipeline. It includes OCR confusions, unreadable plates, vehicles that wait at a barrier (to test duplicate prevention), and, with `SIM_DISCONNECT_PROBABILITY` > 0, random stream drops (to test reconnect alerts).
+Simulation is off by default: set `SIMULATION_ENABLED=true` in `.env` and restart. Then choose **Simulated camera** when adding a camera. The simulator renders a gate lane with vehicles carrying readable plates, and feeds the *same* tracker and counting pipeline. It includes OCR confusions, unreadable plates, vehicles that wait at a barrier (to test duplicate prevention), and, with `SIM_DISCONNECT_PROBABILITY` > 0, random stream drops (to test reconnect alerts).
 
 * Exit simulators mostly pick vehicles that are currently parked (simulated sessions), so entries and exits balance.
 * `SIM_USE_REAL_ANPR=true` runs YOLO and PaddleOCR on the rendered frames instead of using ground truth.

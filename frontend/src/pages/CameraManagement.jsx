@@ -111,7 +111,7 @@ function ZoneEditor({ zone, onChange }) {
 }
 
 export default function CameraManagement() {
-  const { can } = useAuth();
+  const { can, user } = useAuth();
   const manage = can("cameras.manage");
   const toast = useToast();
   const cams = useFetch(() => get("/api/cameras"), []);
@@ -333,7 +333,7 @@ export default function CameraManagement() {
                     <Field label="Min. plate confidence" hint="Reads below this are counted but flagged unread"><Input type="number" step="0.05" min="0" max="1" value={form.min_plate_confidence} onChange={(e) => set("min_plate_confidence", e.target.value)} /></Field>
                     <div className="space-y-2 self-end pb-2 text-sm">
                       <label className="flex items-center gap-2"><input type="checkbox" checked={form.is_enabled} onChange={(e) => set("is_enabled", e.target.checked)} /> Enabled</label>
-                      <label className="flex items-center gap-2"><input type="checkbox" checked={form.is_simulated} onChange={(e) => set("is_simulated", e.target.checked)} /> Simulated test camera</label>
+                      {user.simulation && <label className="flex items-center gap-2"><input type="checkbox" checked={form.is_simulated} onChange={(e) => set("is_simulated", e.target.checked)} /> Simulated test camera</label>}
                     </div>
                   </div>
                   <ZoneEditor zone={form.detection_zone} onChange={(z) => set("detection_zone", z)} />

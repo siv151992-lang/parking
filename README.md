@@ -2,7 +2,7 @@
 
 A working parking management application. It connects to IP / ONVIF ANPR cameras over RTSP, reads registration numbers with **YOLO + PaddleOCR**, counts every vehicle entering and leaving with **5-layer duplicate prevention**, and shows live occupancy, camera feeds, history, alerts and reports on a real-time **React** dashboard backed by **FastAPI + PostgreSQL**.
 
-A **camera simulation mode** lets you run and test everything without camera hardware. Simulated results are labelled and stored separately from real camera results.
+Only real cameras are shown. For testing without hardware, `SIMULATION_ENABLED=true` in `.env` adds a camera simulation mode. Simulated results are labelled and stored separately from real camera results.
 
 | | |
 |---|---|
@@ -25,7 +25,8 @@ A **camera simulation mode** lets you run and test everything without camera har
 | `start.bat` | Starts Docker Desktop if needed, creates the settings file, builds and starts the app, opens the browser |
 | `stop.bat` | Stops the app (data is kept) |
 | `update.bat` | Downloads the latest version and restarts |
-| `demo-data.bat` | Optional: adds simulated demo cameras and sample history (all marked SIM) |
+| `remove-demo-data.bat` | Deletes simulated cameras and everything they recorded; real data is kept |
+| `demo-data.bat` | Testing only (needs `SIMULATION_ENABLED=true` in `.env`): adds simulated demo cameras and sample history (all marked SIM) |
 
 On macOS / Linux, run `./start.sh` instead.
 
@@ -79,7 +80,7 @@ smart-parking/
 │   │   │   └── onvif.py       WS-Discovery + ONVIF stream URIs
 │   │   └── seed.py            sample data loader
 │   ├── alembic/               database migrations
-│   ├── tests/                 118 pytest tests
+│   ├── tests/                 121 pytest tests
 │   ├── requirements.txt       core dependencies
 │   ├── requirements-ai.txt    + YOLO / PaddleOCR / ONVIF
 │   └── .env.example
@@ -144,7 +145,7 @@ For production, run `npm run build`; the backend then serves the UI itself at <h
 ## Development checks
 
 ```bash
-cd backend && pytest -q                 # 118 tests (SQLite); TEST_DATABASE_URL=... for PostgreSQL
+cd backend && pytest -q                 # 121 tests (SQLite); TEST_DATABASE_URL=... for PostgreSQL
 cd frontend && npm run lint && npm run build      # lint = ESLint + TypeScript type check
 pip-audit -r backend/requirements.txt && (cd frontend && npm audit)   # known vulnerabilities
 ```

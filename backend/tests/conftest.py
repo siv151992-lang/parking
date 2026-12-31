@@ -14,6 +14,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 _tmp = tempfile.mkdtemp(prefix="sp_test_")
 os.environ["DATABASE_URL"] = os.environ.get("TEST_DATABASE_URL", f"sqlite:///{_tmp}/test.db")
 os.environ["CAMERA_WORKERS_ENABLED"] = "false"
+os.environ["SIMULATION_ENABLED"] = "true"
 os.environ["AUTO_MIGRATE"] = "false"
 os.environ["MEDIA_DIR"] = f"{_tmp}/media"
 ADMIN_PW = "Test-Admin-Pw1"

@@ -60,7 +60,8 @@ class Settings(BaseSettings):
     OCR_LANG: str = "en"
     OCR_USE_GPU: bool = False
 
-    # Simulation
+    # Simulation (testing only). Off: no simulated cameras anywhere, only real ones.
+    SIMULATION_ENABLED: bool = False
     SIM_USE_REAL_ANPR: bool = False  # run YOLO/OCR on simulated frames instead of ground truth
     SIM_DISCONNECT_PROBABILITY: float = 0.0  # chance per minute that a simulated camera "drops"
 

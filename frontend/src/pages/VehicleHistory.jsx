@@ -58,6 +58,7 @@ export function VehicleDetail({ plate, onClose }) {
 }
 
 function Sessions({ onPlate }) {
+  const { user } = useAuth();
   const [f, setF] = useState({ plate: "", start: "", end: "", status: "", category: "", vehicle_type: "", include_simulated: "true", page: 1 });
   const data = useFetch(() => get("/api/sessions", { ...f, page_size: PAGE }), [JSON.stringify(f)]);
   useLiveRefresh(["entry", "exit", "session_updated"], data.reload, 1000);
@@ -74,7 +75,7 @@ function Sessions({ onPlate }) {
         <Select value={f.status} onChange={upd("status")} options={[{ value: "", label: "All (entry & exit)" }, { value: "ACTIVE", label: "Inside (active)" }, { value: "CLOSED", label: "Exited (closed)" }, { value: "CANCELLED", label: "Cancelled" }]} />
         <Select value={f.category} onChange={upd("category")} options={[{ value: "", label: "All categories" }, ...Object.entries(CATEGORIES).map(([value, label]) => ({ value, label }))]} />
         <Select value={f.vehicle_type} onChange={upd("vehicle_type")} options={[{ value: "", label: "All types" }, ...Object.entries(VEHICLE_TYPES).map(([value, label]) => ({ value, label }))]} />
-        <Select value={f.include_simulated} onChange={upd("include_simulated")} options={[{ value: "true", label: "Real + simulated" }, { value: "false", label: "Real cameras only" }]} />
+        {user.simulation && <Select value={f.include_simulated} onChange={upd("include_simulated")} options={[{ value: "true", label: "Real + simulated" }, { value: "false", label: "Real cameras only" }]} />}
       </div>
       {!data.data ? <Spinner /> : (
         <>
