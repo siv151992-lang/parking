@@ -237,6 +237,36 @@ const tomorrow = () => { const d = new Date(Date.now() + 86400000); return d.toI
     await ctx.close();
   });
 
+  await step('LED displays: add a board, preview, and the board feeds answer without login', async () => {
+    const ctx = await b.newContext({ viewport: { width: 1440, height: 900 }, timezoneId: 'Asia/Kolkata' });
+    const a = await login(ctx, 'manager', 'Manager@123', 'manager5');
+    await a.goto(BASE + '/displays');
+    await a.click('button:has-text("Add display")');
+    const dlg = a.locator('[role=dialog]');
+    await dlg.locator('input[placeholder="Main gate board"]').fill('Gate board ' + Date.now());
+    await dlg.locator('label:has-text("Free booking slots per office") input').check();
+    await dlg.locator('button:has-text("Save")').click();
+    await toast(a, 'Display added');
+    const pre = a.locator('pre[aria-label="Board preview"]').last();
+    await pre.waitFor();
+    await a.waitForFunction(() => [...document.querySelectorAll('pre[aria-label="Board preview"]')].some((p) => /ROW A/.test(p.textContent) && /HEAD OFFICE/.test(p.textContent)));
+    const links = await a.locator('code').allTextContents();
+    const txt = links.find((l) => l.endsWith('.txt'));
+    const page = links.find((l) => /\/display\/[^/]+$/.test(l));
+    const anon = await b.newContext();
+    const r = await anon.request.get(txt);
+    if (r.status() !== 200 || !(await r.text()).includes('FREE')) throw new Error('text feed did not answer');
+    const p = await anon.newPage();
+    await p.goto(page);
+    await p.waitForSelector('text=FREE SPACES');
+    await p.screenshot({ path: __dirname + '/shots/led-page.png' });
+    await a.screenshot({ path: __dirname + '/shots/led-admin.png', fullPage: true });
+    await anon.close();
+    await a.reload();
+    await a.waitForSelector('text=Online');
+    await ctx.close();
+  });
+
   console.log(results.join('\n'));
   console.log(errors.length ? 'BROWSER ERRORS:\n' + [...new Set(errors)].join('\n') : 'browser errors: none');
   await b.close();

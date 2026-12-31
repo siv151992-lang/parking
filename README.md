@@ -34,6 +34,10 @@ On macOS / Linux, run `./start.sh` instead.
 
 Employees book a parking slot at an office for themselves or a visitor. At the gate, the office's plate cameras check them in and out automatically, or security scans the booking's QR code. Offices, floors, zones and slots are set up in **Offices & Slots**. See [docs/OFFICE_PARKING.md](docs/OFFICE_PARKING.md).
 
+### LED display boards
+
+Show free spaces (total, per row, per office) on LED boards or TVs outside the car park: **Setup → LED Displays**. Boards read a secret link (web page, text or JSON) every 10 seconds. An ESP32 program for P10 panels is in `firmware/`. See [docs/LED_DISPLAYS.md](docs/LED_DISPLAYS.md).
+
 ## Set up your car park
 
 1. **Parking Spaces → Add row**: one entry per row (e.g. *Row A*, 40 spaces).
@@ -88,7 +92,8 @@ smart-parking/
 │   ├── src/pages/             Dashboard, LiveMonitoring, CameraManagement, Transactions (Entry/Exit),
 │   │                          VehicleHistory, Occupancy, Reports, Alerts, Users, Settings, Login
 │   └── package.json
-├── docs/                      ARCHITECTURE · API · CAMERAS · DEPLOYMENT · TESTING
+├── docs/                      ARCHITECTURE · API · CAMERAS · DEPLOYMENT · TESTING · LED_DISPLAYS
+├── firmware/                  ESP32 program for P10 LED boards
 ├── deploy/                    systemd unit, nginx config, Windows scripts
 ├── Dockerfile, docker-compose.yml
 ```
@@ -173,5 +178,6 @@ See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for details.
 * [API reference (REST + WebSocket)](docs/API.md)
 * [Camera configuration & simulation mode](docs/CAMERAS.md)
 * [Office parking reservations](docs/OFFICE_PARKING.md)
+* [LED display boards](docs/LED_DISPLAYS.md)
 * [Testing](docs/TESTING.md)
 * [Deployment: Docker, Linux, Windows, cloud](docs/DEPLOYMENT.md)

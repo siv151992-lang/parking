@@ -1,7 +1,7 @@
 import { Suspense, useEffect, useState } from "react";
 import { NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
 import {
-  Bell, BarChart3, Building2, CalendarCheck, Camera, Car, History, KeyRound, MapPin, ScanLine, LayoutDashboard, LogIn, LogOut, Menu, MonitorPlay, ParkingSquare,
+  Bell, BarChart3, Building2, CalendarCheck, Camera, Car, History, KeyRound, MapPin, ScanLine, LayoutDashboard, LogIn, LogOut, Menu, Monitor, MonitorPlay, ParkingSquare,
   Settings, ShieldCheck, Users, X,
 } from "lucide-react";
 import { useAuth } from "../lib/auth";
@@ -24,6 +24,7 @@ export const NAV = [
   { to: "/offices", label: "Offices & Slots", icon: Building2, perm: "offices.manage", group: "Setup" },
   { to: "/occupancy", label: "Parking Spaces", icon: ParkingSquare, perm: "occupancy.view", group: "Setup" },
   { to: "/cameras", label: "Cameras", icon: Camera, perm: "cameras.view", group: "Setup" },
+  { to: "/displays", label: "LED Displays", icon: Monitor, perm: "occupancy.view", group: "Setup" },
   { to: "/users", label: "Users", icon: Users, perm: "users.manage", group: "Setup" },
   { to: "/settings", label: "Settings", icon: Settings, perm: "settings.view", group: "Setup" },
 ];

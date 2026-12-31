@@ -13,6 +13,7 @@ export default defineConfig({
     proxy: {
       "/api": { target: BACKEND, changeOrigin: true },
       "/ws": { target: BACKEND.replace(/^http/, "ws"), ws: true },
+      "/display": { target: BACKEND, changeOrigin: true },
     },
   },
   build: { outDir: "dist", chunkSizeWarningLimit: 1200 },

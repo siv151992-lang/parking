@@ -70,6 +70,9 @@ start "" http://localhost:8000
 echo.
 echo  ============================================================
 echo   Smart Parking is running:  http://localhost:8000
+set "LANIP="
+for /f "delims=" %%i in ('powershell -NoProfile -Command "(Get-NetIPAddress -AddressFamily IPv4 -ErrorAction SilentlyContinue | Where-Object { $_.IPAddress -notlike '127.*' -and $_.IPAddress -notlike '169.254.*' -and $_.InterfaceAlias -notlike 'vEthernet*' } | Select-Object -First 1).IPAddress"') do set "LANIP=%%i"
+if defined LANIP echo   Other devices (LED boards, phones): http://%LANIP%:8000
 echo   Login: admin / Admin@123   (change the password after login)
 echo   It keeps running in the background. To stop it: stop.bat
 echo  ============================================================

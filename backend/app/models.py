@@ -601,6 +601,29 @@ class WaitlistEntry(TimestampMixin, Base):
     office = relationship("Office", lazy="selectin")
 
 
+# ---------------------------------------------------------- display_signs
+class DisplaySign(TimestampMixin, Base):
+    """An LED board (or TV) outside the car park showing free spaces. Its controller reads a
+    public feed at /api/display/<token>.txt | .json or the page /display/<token>; the token
+    is the only secret, and the feed shows only counts."""
+    __tablename__ = "display_signs"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    name: Mapped[str] = mapped_column(String(64), unique=True, nullable=False)
+    token: Mapped[str] = mapped_column(String(64), unique=True, nullable=False)
+    title: Mapped[str] = mapped_column(String(32), default="PARKING", nullable=False)  # first line on the board
+    show_total: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
+    show_rows: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
+    show_offices: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    row_ids: Mapped[list | None] = mapped_column(JSONType)      # empty / null = all rows
+    office_ids: Mapped[list | None] = mapped_column(JSONType)   # empty / null = all offices
+    full_text: Mapped[str] = mapped_column(String(16), default="FULL", nullable=False)
+    line_width: Mapped[int] = mapped_column(Integer, default=16, nullable=False)  # characters per line on the board
+    is_active: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
+    last_seen_at: Mapped[datetime | None] = mapped_column(UTCDateTime())
+    last_seen_ip: Mapped[str | None] = mapped_column(String(64))
+
+
 # ----------------------------------------------------------------- alerts
 class Alert(Base):
     __tablename__ = "alerts"

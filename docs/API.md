@@ -113,6 +113,12 @@ Cameras have an optional `office_id` (POST / PUT `/api/cameras`): plates read by
 
 WebSocket event `booking` is sent on every booking change.
 
+## LED displays
+
+Administration (`occupancy.view` to read, `occupancy.manage` to change): `GET/POST /api/display-signs`, `PUT/DELETE /api/display-signs/{id}`, `POST /api/display-signs/{id}/new-link`, `GET /api/display-signs/{id}/preview`.
+
+Board feeds (no login; the code in the link is the secret; counts only): `GET /display/{code}` (full-screen page), `GET /api/display/{code}.txt`, `GET /api/display/{code}.json`. See [LED_DISPLAYS.md](LED_DISPLAYS.md).
+
 ## WebSocket
 
 `ws://<server>:8000/ws`. Within 10 seconds of connecting, send `{"type": "auth", "token": "<access token>"}` (the token is not put in the URL, where it would be logged). The server answers `{"type": "hello"}` or closes with code 4401. Send `"ping"` to receive `{"type":"pong"}`.
