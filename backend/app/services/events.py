@@ -98,6 +98,9 @@ def _after_commit(session: Session):
     for event_type, data in pending:
         try:
             manager.broadcast(event_type, data)
+            if event_type == "alert":
+                from . import notify  # local import: notify reads settings, which import the database
+                notify.on_alert(data)
         except Exception:  # never break a commit because of a websocket
             log.exception("broadcast failed")
 

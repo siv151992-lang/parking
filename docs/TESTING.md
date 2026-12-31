@@ -1,6 +1,6 @@
 # Testing
 
-## Automated tests (90 tests)
+## Automated tests (118 tests)
 
 ```bash
 cd backend
@@ -14,6 +14,9 @@ The PostgreSQL run is recommended before every deployment, because it exercises 
 |---|---|
 | `tests/test_counting.py` | Entry / exit, cooldown on one camera and across two entry cameras, duplicate entry, duplicate exit, never-negative count, fuzzy OCR matching (and rejection when ambiguous), unreadable plates, low confidence, unread-session matching, categories / reserved, blacklist alerts, capacity alerts firing once, manual entry / exit, cancel entry / exit, resolve unmatched exit, detection review, reconciliation after 300 mixed random events |
 | `tests/test_tracker.py` | One event per vehicle crossing the line, one event for a vehicle waiting 200 frames at a barrier, no event outside the zone, two vehicles → two events, plate voting (whole string and per character), plate utilities |
+| `tests/test_direction.py` | Movement up / down, jitter at the line, wrong way recorded but not counted, two-way gate opens and closes a session |
+| `tests/test_waitlist.py` | First come first served, only when full, no-show slot given from now, expiry |
+| `tests/test_notify_forecast.py` | Mail after commit only, severity filter, Telegram token never shown, forecast time and history rules |
 | `tests/test_api.py` | Login, lockout, auth required, RBAC per role, camera CRUD + inject, manual flow + history, capacity, all 10 reports × CSV / XLSX / PDF, settings validation, audit log, user management, WebSocket events, WebSocket auth |
 
 Frontend: `cd frontend && npm run lint && npm run build` (lint runs ESLint and the TypeScript type check). Browser tests (Playwright): see `e2e/README.md`.

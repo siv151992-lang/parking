@@ -27,7 +27,7 @@ from app.database import Base, SessionLocal, engine  # noqa: E402
 from app.main import app, bootstrap  # noqa: E402
 from app.models import Camera, Direction, Role, User  # noqa: E402
 from app.security import hash_password  # noqa: E402
-from app.services import settings_store  # noqa: E402
+from app.services import forecast, settings_store  # noqa: E402
 
 
 @pytest.fixture(autouse=True)
@@ -35,6 +35,7 @@ def fresh_db():
     Base.metadata.drop_all(engine)
     Base.metadata.create_all(engine)
     settings_store.invalidate()
+    forecast.invalidate()
     bootstrap()
     yield
 

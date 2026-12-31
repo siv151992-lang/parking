@@ -19,6 +19,8 @@ from ..models import (
     SlotStatus,
     User,
     Vehicle,
+    WaitlistEntry,
+    WaitStatus,
 )
 from ..schemas import (
     BookingCancelIn,
@@ -32,10 +34,11 @@ from ..schemas import (
     ScanIn,
     SlotsBulkIn,
     SlotUpdate,
+    WaitlistIn,
     ZoneIn,
 )
 from ..security import has_permission
-from ..serializers import booking_out, office_out, slot_out, user_out, vehicle_out
+from ..serializers import booking_out, office_out, slot_out, user_out, vehicle_out, waitlist_out
 from ..services import bookings as svc
 from ..services.audit import audit
 from ..services.plates import normalize_plate
@@ -157,6 +160,7 @@ def delete_office(oid: int, request: Request, db: Session = Depends(get_db), use
     if _future_bookings(db, office_id=oid):
         raise HTTPException(409, "This office has current or upcoming bookings. Cancel them or mark the office inactive.")
     audit(db, user, "DELETE_OFFICE", "office", oid, {"name": o.name}, client_ip(request))
+    db.query(WaitlistEntry).filter(WaitlistEntry.office_id == oid).delete(synchronize_session=False)
     db.query(SlotBooking).filter(SlotBooking.office_id == oid).delete(synchronize_session=False)
     db.query(ParkingSlot).filter(ParkingSlot.office_id == oid).delete(synchronize_session=False)
     db.delete(o)
@@ -421,6 +425,33 @@ def my_bookings(scope: str = Query("upcoming", pattern="^(upcoming|past|all)$"),
     total = q.count()
     items = q.offset((page - 1) * page_size).limit(page_size).all()
     return {"total": total, "items": [booking_out(b, include_qr=True) for b in items]}
+
+
+# ---- waiting list
+@router.post("/waitlist", status_code=201)
+def join_waitlist(body: WaitlistIn, request: Request, db: Session = Depends(get_db), user=Depends(require("bookings.own"))):
+    """Wait for a slot of a full office. The first slot that becomes free is booked automatically."""
+    visitor = svc.Visitor(body.visitor.name, body.visitor.plate_number, body.visitor.vehicle_type, body.visitor.phone) \
+        if body.visitor else None
+    w = _run(svc.join_waitlist, db, user, office_id=body.office_id, start=body.start_at, end=body.end_at,
+             vehicle_id=body.vehicle_id, visitor=visitor, prefer_ev=body.prefer_ev,
+             prefer_accessible=body.prefer_accessible, notes=body.notes, ip=client_ip(request))
+    return waitlist_out(w, svc.waitlist_position(db, w))
+
+
+@router.get("/me/waitlist")
+def my_waitlist(db: Session = Depends(get_db), user=Depends(require("bookings.own"))):
+    items = db.query(WaitlistEntry).filter(WaitlistEntry.user_id == user.id, WaitlistEntry.status == WaitStatus.WAITING,
+                                           WaitlistEntry.end_at > utcnow()).order_by(WaitlistEntry.start_at).all()
+    return [waitlist_out(w, svc.waitlist_position(db, w)) for w in items]
+
+
+@router.delete("/waitlist/{wid}")
+def leave_waitlist(wid: int, request: Request, db: Session = Depends(get_db), user=Depends(require("bookings.own"))):
+    w = db.get(WaitlistEntry, wid)
+    if w is None or w.user_id != user.id:
+        raise HTTPException(404, "Not on the waiting list")
+    return waitlist_out(_run(svc.leave_waitlist, db, w, user, client_ip(request)))
 
 
 @router.get("/bookings")

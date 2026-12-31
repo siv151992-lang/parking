@@ -10,7 +10,7 @@ from ..config import settings
 from ..database import get_db
 from ..deps import client_ip, require
 from ..models import AuditLog
-from ..services import settings_store
+from ..services import notify, settings_store
 from ..services.audit import audit
 from ..services.timeutil import range_bounds
 
@@ -42,6 +42,20 @@ def update_settings(request: Request, changes: dict = Body(...), db: Session = D
     db.commit()
     settings_store.invalidate()
     return get_settings(db)
+
+
+@router.get("/settings/notifications")
+def notification_status(_=Depends(require("settings.view"))):
+    return notify.status()
+
+
+@router.post("/settings/notifications/test")
+def test_notifications(request: Request, db: Session = Depends(get_db), user=Depends(require("settings.manage"))):
+    """Send a test message to the saved email addresses and Telegram chats."""
+    result = notify.send_test(settings_store.get_all(db))
+    audit(db, user, "TEST_NOTIFICATIONS", "settings", None, result, client_ip(request))
+    db.commit()
+    return result
 
 
 @router.get("/audit-logs")

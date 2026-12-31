@@ -49,6 +49,9 @@ class UserUpdate(BaseModel):
 class DetectionZone(BaseModel):
     polygon: list[list[float]] = Field(min_length=3)
     trigger_line: float = Field(0.62, ge=0.0, le=1.0)
+    # which way this camera's own vehicles move in the picture; "any": direction is not checked
+    flow: Literal["any", "down", "up"] = "any"
+    opposite: Literal["ignore", "count"] = "ignore"  # vehicles moving the other way
 
     @field_validator("polygon")
     @classmethod
@@ -306,6 +309,11 @@ class BookingIn(BaseModel):
     prefer_accessible: bool = False
     notes: str = Field("", max_length=500)
     user_id: int | None = None  # book for another person (bookings.manage)
+
+
+class WaitlistIn(BookingIn):
+    slot_id: None = None  # the system gives the first slot that becomes free
+    user_id: None = None
 
 
 class BookingChangeIn(BaseModel):

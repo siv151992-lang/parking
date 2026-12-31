@@ -38,6 +38,11 @@ export interface Booking {
   notes: string; created_at: string; qr?: string;
   verdict?: { action: "CHECK_IN" | "CHECK_OUT" | "NONE"; ok: boolean; message: string };
 }
+export interface Waiting {
+  id: number; office_id: number; office_name: string | null; status: "WAITING" | "BOOKED" | "CANCELLED" | "EXPIRED";
+  plate_number: string; vehicle_type: VehicleType; visitor_name: string | null;
+  start_at: string; end_at: string; booking_id: number | null; position: number | null;
+}
 export interface Page<T> { total: number; items: T[] }
 export interface Person { id: number; name: string; username: string; role: string; department: string }
 
@@ -59,6 +64,9 @@ export const parkingApi = {
     put(`${P}/me/vehicles/${id}`, b) as Promise<MyVehicle>,
   removeVehicle: (id: number) => del(`${P}/me/vehicles/${id}`) as Promise<null>,
   book: (b: BookingRequest) => post(`${P}/bookings`, b) as Promise<Booking>,
+  joinWaitlist: (b: Omit<BookingRequest, "slot_id" | "user_id">) => post(`${P}/waitlist`, b) as Promise<Waiting>,
+  myWaitlist: () => get(`${P}/me/waitlist`) as Promise<Waiting[]>,
+  leaveWaitlist: (id: number) => del(`${P}/waitlist/${id}`),
   myBookings: (scope: "upcoming" | "past" | "all", page = 1) =>
     get(`${P}/me/bookings`, { scope, page }) as Promise<Page<Booking>>,
   booking: (id: number) => get(`${P}/bookings/${id}`) as Promise<Booking>,

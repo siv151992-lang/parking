@@ -44,6 +44,13 @@ Employees book a parking slot at an office for themselves or a visitor. At the g
 
 If a row camera was offline, correct the row's count under **Parking Spaces → Rows** (the sliders button).
 
+## Direction, alerts, waiting list, forecast
+
+* **Direction of travel**: in **Cameras → Edit**, say which way vehicles move in the picture. A vehicle going the wrong way is then not counted and raises an alert; a gate used both ways needs only one camera (*Two-way*). Until this is set, a camera counts every vehicle in its own direction, as before.
+* **Alerts by email / Telegram**: put the mail server and / or bot token in `.env` (see `backend/.env.example`), restart, then switch on `notify enabled` and choose the receivers under **Settings**. **Send test** checks it.
+* **Waiting list**: when an office is full, employees join the waiting list; a slot freed by a cancellation, check-out or no-show is booked for the first person it fits.
+* **Rest of today**: the dashboard estimates when the car park will be full, from the last 8 weeks. It needs at least 3 recorded days.
+
 ## Folder structure
 
 ```
@@ -72,7 +79,7 @@ smart-parking/
 │   │   │   └── onvif.py       WS-Discovery + ONVIF stream URIs
 │   │   └── seed.py            sample data loader
 │   ├── alembic/               database migrations
-│   ├── tests/                 45 pytest tests
+│   ├── tests/                 118 pytest tests
 │   ├── requirements.txt       core dependencies
 │   ├── requirements-ai.txt    + YOLO / PaddleOCR / ONVIF
 │   └── .env.example
@@ -137,7 +144,7 @@ For production, run `npm run build`; the backend then serves the UI itself at <h
 ## Development checks
 
 ```bash
-cd backend && pytest -q                 # 90 tests (SQLite); TEST_DATABASE_URL=... for PostgreSQL
+cd backend && pytest -q                 # 118 tests (SQLite); TEST_DATABASE_URL=... for PostgreSQL
 cd frontend && npm run lint && npm run build      # lint = ESLint + TypeScript type check
 pip-audit -r backend/requirements.txt && (cd frontend && npm audit)   # known vulnerabilities
 ```

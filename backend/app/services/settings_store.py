@@ -25,6 +25,12 @@ DEFAULTS: dict = {
     "suspicious_window_minutes": 30,
     "max_parking_hours": 24,
     "capacity_alerts_enabled": True,
+    # alerts sent outside the dashboard
+    "notify_enabled": False,
+    "notify_min_severity": "CRITICAL",
+    "notify_email_to": "",
+    "notify_telegram_chat_ids": "",
+    "notify_simulated": False,
     # retention
     "detection_retention_days": 90,
     # office parking reservations
@@ -58,6 +64,11 @@ DESCRIPTIONS = {
     "suspicious_window_minutes": "Window for repeated entry detection",
     "max_parking_hours": "Sessions longer than this raise an overstay alert",
     "capacity_alerts_enabled": "Raise alerts when categories reach their threshold / capacity",
+    "notify_enabled": "Also send alerts by email / Telegram (the mail server and bot token are set in .env)",
+    "notify_min_severity": "Least important alert that is sent: INFO, WARNING or CRITICAL",
+    "notify_email_to": "Email addresses that receive alerts, comma-separated",
+    "notify_telegram_chat_ids": "Telegram chat IDs that receive alerts, comma-separated",
+    "notify_simulated": "Also send alerts from simulated cameras",
     "detection_retention_days": "Raw detections (not transactions) older than this are purged",
     "booking_max_days_ahead": "Employees can reserve a slot at most this many days in advance",
     "booking_max_per_day": "Reservations per employee per day (visitor bookings not counted)",
@@ -107,6 +118,10 @@ def update(db: Session, changes: dict) -> dict:
             value = int(value)
         if not isinstance(value, expected) or (expected is int and isinstance(value, bool)):
             raise ValueError(f"{key} must be {expected.__name__}")
+        if key == "notify_min_severity":
+            value = value.strip().upper()
+            if value not in ("INFO", "WARNING", "CRITICAL"):
+                raise ValueError("notify_min_severity must be INFO, WARNING or CRITICAL")
         row = db.get(SystemSetting, key)
         if row:
             row.value = value

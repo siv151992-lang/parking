@@ -7,7 +7,7 @@ import { useLiveRefresh } from "../lib/realtime";
 import { fmtDateTime, sinceNow } from "../lib/format";
 import { Badge, Button, Card, Field, Input, Modal, PageHeader, Select, SimBadge, Spinner, StatusBadge, Table, useFetch, useToast } from "../components/ui";
 
-const DEFAULT_ZONE = { polygon: [[0.05, 0.25], [0.95, 0.25], [0.95, 0.98], [0.05, 0.98]], trigger_line: 0.62 };
+const DEFAULT_ZONE = { polygon: [[0.05, 0.25], [0.95, 0.25], [0.95, 0.98], [0.05, 0.98]], trigger_line: 0.62, flow: "any", opposite: "ignore" };
 const EMPTY = {
   camera_code: "", name: "", ip_address: "", port: 554, onvif_port: 80, rtsp_url: "", username: "", password: "", location: "",
   direction: "ENTRY", is_simulated: false, is_enabled: true, cooldown_seconds: 60, min_plate_confidence: 0.6, sim_vehicles_per_minute: 4,
@@ -47,7 +47,36 @@ function positions(rows) {
 const positionOf = (c) => (c.row_id ? `row:${c.row_id}:${c.direction}` : `gate:${c.direction}`);
 function positionLabel(c, rows) {
   const where = c.row_id ? rows.find((r) => r.id === c.row_id)?.name || "Row" : "Main gate";
+  const z = c.detection_zone;
+  if (z?.flow && z.flow !== "any" && z.opposite === "count") return `${where} · in and out`;
   return `${where} · ${c.direction === "ENTRY" ? "in" : "out"}`;
+}
+
+// Which way vehicles move in the picture, and what to do with one that moves the other way.
+function DirectionFields({ form, onChange }) {
+  const z = form.detection_zone || DEFAULT_ZONE;
+  const own = form.direction === "ENTRY" ? "coming in" : "going out";
+  const other = form.direction === "ENTRY" ? "going out" : "coming in";
+  const checked = z.flow && z.flow !== "any";
+  return (
+    <>
+      <Field label={`In the picture, vehicles ${own} move`} hint={checked ? "A vehicle standing still is not counted until it moves" : "Without this, a vehicle passing the wrong way is counted too"}>
+        <Select value={z.flow || "any"} onChange={(e) => onChange({ ...z, flow: e.target.value })} options={[
+          { value: "any", label: "Not checked" },
+          { value: "down", label: "Down, towards the camera" },
+          { value: "up", label: "Up, away from the camera" },
+        ]} />
+      </Field>
+      {checked && (
+        <Field label={`Vehicles ${other} here`}>
+          <Select value={z.opposite || "ignore"} onChange={(e) => onChange({ ...z, opposite: e.target.value })} options={[
+            { value: "ignore", label: "Wrong way: do not count, alert" },
+            { value: "count", label: `Two-way: count as ${other}` },
+          ]} />
+        </Field>
+      )}
+    </>
+  );
 }
 
 function ZoneEditor({ zone, onChange }) {
@@ -228,6 +257,7 @@ export default function CameraManagement() {
               <Field label="Camera position *" hint={rowList.length ? undefined : "Add rows under Parking Spaces to put cameras at row entrances"}>
                 <Select value={positionOf(form)} onChange={(e) => setPosition(e.target.value)} options={positions(rowList)} />
               </Field>
+              <DirectionFields form={form} onChange={(z) => set("detection_zone", z)} />
               {!form.row_id && (offices.data || []).length > 0 && (
                 <Field label="Office (bookings)" className="sm:col-span-2"
                   hint={form.office_id ? `Vehicles this camera reads are ${form.direction === "ENTRY" ? "checked in to" : "checked out of"} their booking at this office automatically` : "Link a gate camera to an office to check its bookings in / out automatically"}>

@@ -3,7 +3,7 @@ import { useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { ArrowLeft, CalendarPlus, ChevronRight, Printer, XCircle } from "lucide-react";
 import { useLiveRefresh } from "../lib/realtime";
-import type { Booking, Page } from "./api";
+import type { Booking, Page, Waiting } from "./api";
 import { METHOD_LABEL, STATUS_STYLE, VEHICLE_LABEL, fmtRange, hhmm, parkingApi, ymd } from "./api";
 import { QrImage } from "./components";
 import { useFetchT, useToastT } from "./hooks";
@@ -20,7 +20,19 @@ export default function MyBookings() {
   const [scope, setScope] = useState<"upcoming" | "past">("upcoming");
   const [page, setPage] = useState(1);
   const data = useFetchT<Page<Booking>>(() => parkingApi.myBookings(scope, page), [scope, page]);
-  useLiveRefresh(["booking"], data.reload, 800);
+  const waiting = useFetchT<Waiting[]>(() => parkingApi.myWaitlist(), []);
+  const toast = useToastT();
+  const reload = () => { data.reload(); waiting.reload(); };
+  useLiveRefresh(["booking"], reload, 800);
+  const leave = async (w: Waiting) => {
+    try {
+      await parkingApi.leaveWaitlist(w.id);
+      toast("You left the waiting list", "success");
+    } catch (e) {
+      toast((e as Error).message, "error");
+    }
+    reload();
+  };
   const items = data.data?.items || [];
   const pages = Math.max(1, Math.ceil((data.data?.total || 0) / 20));
   return (
@@ -36,6 +48,16 @@ export default function MyBookings() {
         ))}
       </div>
       {data.error && <p role="alert" className="text-sm text-red-600">{data.error.message}</p>}
+      {scope === "upcoming" && (waiting.data || []).map((w) => (
+        <div key={w.id} className="bg-amber-50 rounded-xl ring-1 ring-amber-200 p-4 flex flex-wrap items-center gap-3">
+          <div className="min-w-0 flex-1">
+            <p className="font-semibold text-slate-900">Waiting for a slot · {w.office_name}{w.visitor_name ? ` · visitor ${w.visitor_name}` : ""}</p>
+            <p className="text-sm text-slate-600">{fmtRange(w.start_at, w.end_at)} · {w.plate_number}</p>
+            <p className="text-xs text-slate-600 mt-0.5">Number {w.position} in line. The first free slot is booked automatically.</p>
+          </div>
+          <Button variant="secondary" size="sm" onClick={() => leave(w)}>Leave waiting list</Button>
+        </div>
+      ))}
       {data.loading && !data.data ? <Spinner /> : (
         <ul className="space-y-2.5">
           {items.map((b) => (

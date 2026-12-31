@@ -118,6 +118,7 @@ class DetectionStatus:
     # row cameras (vehicle entering / leaving one parking row)
     ROW_ENTRY = "ROW_ENTRY"
     ROW_EXIT = "ROW_EXIT"
+    WRONG_WAY = "WRONG_WAY"      # moved against a one-way gate camera: not counted
     ROW_IGNORED = "ROW_IGNORED"  # duplicate / cooldown / exit with nothing to close
 
 
@@ -188,6 +189,13 @@ class BookingStatus:
     CANCELLED = "CANCELLED"
     NO_SHOW = "NO_SHOW"          # not checked in in time: slot released
     HOLDING = (CONFIRMED, CHECKED_IN)  # statuses that occupy the slot
+
+
+class WaitStatus:
+    WAITING = "WAITING"
+    BOOKED = "BOOKED"        # got a slot (booking_id)
+    CANCELLED = "CANCELLED"
+    EXPIRED = "EXPIRED"      # no slot became free in time
 
 
 class Severity:
@@ -566,6 +574,31 @@ class SlotBooking(TimestampMixin, Base):
     user = relationship("User", foreign_keys=[user_id], lazy="selectin")
     office = relationship("Office", lazy="selectin")
     slot = relationship("ParkingSlot", lazy="selectin")
+
+
+class WaitlistEntry(TimestampMixin, Base):
+    """Someone waiting for a slot of a full office. First come, first served (id order)."""
+    __tablename__ = "booking_waitlist"
+    __table_args__ = (Index("ix_waitlist_status_office", "status", "office_id"),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    office_id: Mapped[int] = mapped_column(ForeignKey("offices.id", ondelete="CASCADE"), nullable=False)
+    vehicle_id: Mapped[int | None] = mapped_column(ForeignKey("vehicles.id", ondelete="SET NULL"))
+    plate_number: Mapped[str] = mapped_column(String(20), nullable=False)
+    vehicle_type: Mapped[str] = mapped_column(String(16), default=VehicleType.CAR, nullable=False)
+    visitor_name: Mapped[str | None] = mapped_column(String(128))
+    visitor_phone: Mapped[str | None] = mapped_column(String(32))
+    start_at: Mapped[datetime] = mapped_column(UTCDateTime(), nullable=False)
+    end_at: Mapped[datetime] = mapped_column(UTCDateTime(), nullable=False)
+    prefer_ev: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    prefer_accessible: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    notes: Mapped[str] = mapped_column(String(500), default="", nullable=False)
+    status: Mapped[str] = mapped_column(String(12), default=WaitStatus.WAITING, nullable=False)
+    booking_id: Mapped[int | None] = mapped_column(ForeignKey("slot_bookings.id", ondelete="SET NULL"))
+
+    user = relationship("User", lazy="selectin")
+    office = relationship("Office", lazy="selectin")
 
 
 # ----------------------------------------------------------------- alerts

@@ -1,12 +1,13 @@
 import { useCallback } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { ArrowDownToLine, ArrowUpFromLine, CameraOff, Plus } from "lucide-react";
+import { ArrowDownToLine, ArrowUpFromLine, CameraOff, Plus, TriangleAlert } from "lucide-react";
 import { get } from "../lib/api";
 import { useAuth } from "../lib/auth";
 import { useEvent, useLiveRefresh } from "../lib/realtime";
 import { fmtNum, fmtTime } from "../lib/format";
 import { Badge, Card, Plate, SimBadge, Spinner, useFetch } from "../components/ui";
 import { RowCard } from "./Rows";
+import ForecastCard from "../components/ForecastCard";
 
 export function ChartTooltip({ active, payload, label }) {
   if (!active || !payload?.length) return null;
@@ -38,6 +39,7 @@ const HIDDEN = new Set(["COOLDOWN", "ROW_IGNORED"]);
 function movement(d) {
   if (d.status === "ROW_ENTRY") return { label: "into row", icon: ArrowDownToLine, cls: "text-emerald-700" };
   if (d.status === "ROW_EXIT") return { label: "left row", icon: ArrowUpFromLine, cls: "text-orange-700" };
+  if (d.status === "WRONG_WAY") return { label: "wrong way", icon: TriangleAlert, cls: "text-red-700" };
   if (d.direction === "ENTRY") return { label: "came in", icon: ArrowDownToLine, cls: "text-emerald-700" };
   return { label: "went out", icon: ArrowUpFromLine, cls: "text-orange-700" };
 }
@@ -87,6 +89,8 @@ export default function Dashboard() {
           <span className="flex items-center gap-1 text-orange-700"><ArrowUpFromLine size={26} />{fmtNum(s.exits_today)}</span>
         </span>} sub="vehicles in · out" />
       </div>
+
+      <ForecastCard />
 
       <section>
         <h2 className="text-lg font-semibold text-navy-900 mb-3">Free spaces by row</h2>

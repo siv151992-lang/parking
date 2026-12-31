@@ -189,6 +189,15 @@ def slot_out(s, state: str | None = None) -> dict:
     }
 
 
+def waitlist_out(w, position: int | None = None) -> dict:
+    return {
+        "id": w.id, "office_id": w.office_id, "office_name": w.office.name if w.office else None, "status": w.status,
+        "plate_number": w.plate_number, "vehicle_type": w.vehicle_type, "visitor_name": w.visitor_name,
+        "start_at": w.start_at, "end_at": w.end_at, "booking_id": w.booking_id, "position": position,
+        "created_at": w.created_at,
+    }
+
+
 def booking_out(b, include_qr: bool = False) -> dict:
     from .services.bookings import qr_payload
 

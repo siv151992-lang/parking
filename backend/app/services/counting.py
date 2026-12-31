@@ -88,6 +88,7 @@ class DetectionEvent:
     plate_image: np.ndarray | None = None
     bbox: list | None = None
     is_simulated: bool = False
+    wrong_way: bool = False  # moved against the camera's one-way lane: recorded, never counted
 
 
 def category_for(vehicle_type: str, vehicle: Vehicle | None) -> str:
@@ -319,6 +320,20 @@ def _process(db: Session, camera_id: int | None, ev: DetectionEvent) -> dict:
     low_conf_text = plate if (format_ok and not plate_ok) else None
     stored_plate = plate if plate_ok else None
     source = TxSource.SIMULATED if ev.is_simulated else TxSource.ANPR
+
+    if ev.wrong_way and camera:
+        det = _record_detection(db, camera, ev, direction, stored_plate, DetectionStatus.WRONG_WAY,
+                                "Moved against the direction of this camera: not counted")
+        if not camera.row_id:
+            create_alert(
+                db, AlertType.SUSPICIOUS_VEHICLE, Severity.WARNING,
+                f"Wrong way at {camera.name}: {stored_plate or low_conf_text or 'unreadable plate'}",
+                "The vehicle moved against the direction of this gate and was not counted. If this gate is used both "
+                "ways, set the camera to two-way.",
+                camera_id=camera.id, detection_id=det.id, plate_number=stored_plate or low_conf_text,
+                is_simulated=ev.is_simulated, data={"reason": "wrong_way"}, dedupe_seconds=120,
+            )
+        return {"status": DetectionStatus.WRONG_WAY, "detection_id": det.id, "plate": stored_plate}
 
     if camera and camera.row_id:
         return _process_row(db, cfg, camera, ev, direction, stored_plate, plate_ok, low_conf_text)

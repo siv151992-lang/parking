@@ -43,6 +43,15 @@ class Settings(BaseSettings):
     STREAM_JPEG_QUALITY: int = 70
     STREAM_MAX_WIDTH: int = 960
 
+    # Outgoing alerts (Settings page chooses who gets what). Empty: that channel is off.
+    SMTP_HOST: str = ""
+    SMTP_PORT: int = 587          # 587 STARTTLS, 465 TLS, 25 plain relay
+    SMTP_USERNAME: str = ""
+    SMTP_PASSWORD: str = ""
+    SMTP_FROM: str = ""
+    SMTP_STARTTLS: bool = True
+    TELEGRAM_BOT_TOKEN: str = ""
+
     # ANPR models
     YOLO_VEHICLE_MODEL: str = "yolov8n.pt"
     YOLO_PLATE_MODEL: str = ""  # optional dedicated licence-plate YOLO weights

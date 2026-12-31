@@ -18,7 +18,7 @@ from ..services.counting import DetectionEvent, process_detection
 from .engine import ANPREngine
 from .simulator import SimulatedSource
 from .sources import OpenCVSource, SourceError, build_stream_url, redact_url
-from .tracker import DEFAULT_ZONE, VehicleTracker
+from .tracker import DEFAULT_ZONE, VehicleTracker, resolve_direction
 
 log = logging.getLogger("anpr.worker")
 
@@ -265,18 +265,19 @@ class CameraWorker(threading.Thread):
                 self._publish(frame, cfg, source.is_simulated)
 
     def _handle_event(self, tev, cfg, is_simulated):
+        direction, wrong_way = resolve_direction(cfg["direction"], cfg["zone"], tev.movement)
         ev = DetectionEvent(
             plate_text=tev.plate_text, plate_confidence=tev.plate_confidence, vehicle_type=tev.vehicle_type,
             vehicle_confidence=tev.vehicle_confidence, track_id=tev.track_id, ocr_reads=tev.ocr_reads,
             vehicle_image=tev.vehicle_crop, plate_image=tev.plate_crop, bbox=tev.bbox, is_simulated=is_simulated,
-            direction=cfg["direction"],
+            direction=direction, wrong_way=wrong_way,
         )
         db = SessionLocal()
         try:
             res = process_detection(db, self.camera_id, ev)
             self.events += 1
             self.last_event = {"plate": res.get("plate"), "status": res.get("status"), "at": datetime.now(timezone.utc).isoformat()}
-            log.info("[%s] %s %s -> %s", cfg["code"], cfg["direction"], tev.plate_text, res.get("status"))
+            log.info("[%s] %s %s -> %s", cfg["code"], direction, tev.plate_text, res.get("status"))
         except Exception:
             log.exception("failed to process detection")
         finally:

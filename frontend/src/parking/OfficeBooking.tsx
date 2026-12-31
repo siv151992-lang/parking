@@ -47,15 +47,22 @@ export default function OfficeBooking() {
     setParams({ day: w.day, from: w.from, to: w.to }, { replace: true });
   };
 
-  const submit = async () => {
+  const submit = async (wait = false) => {
     setBusy(true);
     try {
-      const b = await parkingApi.book({
-        office_id: officeId, start_at: start, end_at: end, slot_id: selected?.id ?? null,
+      const request = {
+        office_id: officeId, start_at: start, end_at: end,
         vehicle_id: forVisitor ? null : chosenVehicle?.id ?? null,
         visitor: forVisitor ? { ...visitor, name: visitor.name.trim(), plate_number: visitor.plate_number.trim() } : null,
         prefer_ev: prefs.ev, prefer_accessible: prefs.accessible, notes,
-      });
+      };
+      if (wait) {
+        const w = await parkingApi.joinWaitlist(request);
+        toast(`You are number ${w.position} on the waiting list`, "success");
+        nav("/park/bookings");
+        return;
+      }
+      const b = await parkingApi.book({ ...request, slot_id: selected?.id ?? null });
       toast(`Booked slot ${b.slot_code}`, "success");
       nav(`/park/bookings/${b.id}`);
     } catch (e) {
@@ -71,6 +78,7 @@ export default function OfficeBooking() {
   const office = avail.data?.office;
   const slots = avail.data?.slots || [];
   const free = slots.filter((s) => s.state === "AVAILABLE" && canPick(s)).length;
+  const full = free === 0 && slots.some((s) => canPick(s) && ["BOOKED", "OCCUPIED", "MINE"].includes(s.state || ""));
 
   return (
     <div className="space-y-5">
@@ -143,8 +151,9 @@ export default function OfficeBooking() {
           )}
           <label className="block"><span className="block text-xs font-medium text-slate-600 mb-1">Note for security (optional)</span>
             <input className={input} maxLength={500} value={notes} onChange={(e) => setNotes(e.target.value)} /></label>
-          <Button className="w-full" onClick={submit} loading={busy} disabled={!ready || free === 0}>
-            {free === 0 ? "No free slot for this time" : selected ? `Book slot ${selected.code}` : "Book a free slot"}
+          {full && <p className="text-sm text-amber-800 bg-amber-50 rounded-lg p-3">No free slot for this time. Join the waiting list: the first slot that becomes free is booked for you automatically.</p>}
+          <Button className="w-full" onClick={() => submit(full)} loading={busy} disabled={!ready || (free === 0 && !full)}>
+            {full ? "Join the waiting list" : free === 0 ? "No slots for this vehicle type" : selected ? `Book slot ${selected.code}` : "Book a free slot"}
           </Button>
         </aside>
       </div>

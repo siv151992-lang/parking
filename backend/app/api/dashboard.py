@@ -22,6 +22,7 @@ from ..models import (
 )
 from ..serializers import detection_out
 from ..services import events
+from ..services.forecast import forecast
 from ..services.occupancy import reconcile, snapshot
 from ..services.timeutil import day_bounds, facility_tz
 
@@ -73,6 +74,12 @@ def compute_stats(db: Session) -> dict:
 @router.get("/stats")
 def stats(db: Session = Depends(get_db), _=Depends(require("dashboard.view"))):
     return compute_stats(db)
+
+
+@router.get("/forecast")
+def forecast_today(db: Session = Depends(get_db), _=Depends(require("dashboard.view"))):
+    """Expected vehicles for the rest of the day and when the car park will be full."""
+    return forecast(db)
 
 
 @router.get("/hourly")

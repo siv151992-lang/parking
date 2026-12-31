@@ -8,7 +8,9 @@ All reservation changes go through this module. Rules (editable in Settings):
     a process lock with the slot row locked, and PostgreSQL also enforces it with an
     exclusion constraint (migration 0004), so it holds even across processes;
   * a booking that is not checked in within `booking_no_show_minutes` of its start is
-    released (NO_SHOW) by the maintenance job.
+    released (NO_SHOW) by the maintenance job;
+  * when an office is full, people can join a waiting list: a slot that becomes free goes to
+    the first person waiting whose time it fits.
 """
 from __future__ import annotations
 
@@ -38,8 +40,10 @@ from ..models import (
     User,
     Vehicle,
     VehicleType,
+    WaitlistEntry,
+    WaitStatus,
 )
-from . import events, settings_store
+from . import events, notify, settings_store
 from .alerts import create_alert
 from .audit import audit
 from .plates import normalize_plate, plate_distance
@@ -54,6 +58,10 @@ class BookingError(Exception):
     def __init__(self, message: str, status_code: int = 400):
         super().__init__(message)
         self.status_code = status_code
+
+
+class NoFreeSlot(BookingError):
+    """Every suitable slot is taken for the requested time."""
 
 
 @dataclass
@@ -181,7 +189,7 @@ def _choose_slot(db: Session, office: Office, user: User, vehicle_type: str, sta
     busy = {b.slot_id for b in _overlapping(db, [s.id for s in candidates], start, end)}
     free = [s for s in candidates if s.id not in busy]
     if not free:
-        raise BookingError("No free slot for this time. Try another time or office.", 409)
+        raise NoFreeSlot("No free slot for this time. Try another time or office.", 409)
 
     def score(s: ParkingSlot):
         return (
@@ -308,6 +316,7 @@ def cancel_booking(db: Session, b: SlotBooking, actor: User, reason: str = "", *
         audit(db, actor, "CANCEL_BOOKING", "booking", b.id, {"code": b.code, "reason": b.cancel_reason}, ip)
         _emit(db, b)
         db.commit()
+        process_waitlist(db, b.office_id)
         return b
 
 
@@ -342,6 +351,7 @@ def change_booking(db: Session, b: SlotBooking, actor: User, start: datetime, en
                   {"code": b.code, "from": old, "to": {"start": start.isoformat(), "end": end.isoformat()}}, ip)
             _emit(db, b)
             db.commit()
+            process_waitlist(db, b.office_id)
             return b
         except Exception:
             db.rollback()
@@ -413,6 +423,7 @@ def check_out(db: Session, b: SlotBooking, guard: User, ip: str | None = None) -
         audit(db, guard, "BOOKING_CHECK_OUT", "booking", b.id, {"code": b.code, "plate": b.plate_number}, ip)
         _emit(db, b)
         db.commit()
+        process_waitlist(db, b.office_id)
         return b
 
 
@@ -498,6 +509,115 @@ def camera_event(db: Session, camera: Camera | None, plate: str | None, directio
     return None
 
 
+# --------------------------------------------------------- waiting list
+def join_waitlist(db: Session, user: User, *, office_id: int, start: datetime, end: datetime,
+                  vehicle_id: int | None = None, visitor: Visitor | None = None, prefer_ev: bool = False,
+                  prefer_accessible: bool = False, notes: str = "", ip: str | None = None) -> WaitlistEntry:
+    """Wait for a slot. Only possible while no suitable slot is free (otherwise it can simply be booked)."""
+    start, end = ensure_aware(start), ensure_aware(end)
+    with _lock:
+        office = db.get(Office, office_id)
+        if office is None:
+            raise BookingError("Office not found", 404)
+        validate_window(db, office, start, end)
+        if visitor is not None:
+            if not settings_store.get(db, "visitor_bookings_enabled"):
+                raise BookingError("Visitor bookings are switched off", 403)
+            plate, vehicle_type = normalize_plate(visitor.plate), visitor.vehicle_type
+            if not visitor.name.strip() or not plate:
+                raise BookingError("Enter the visitor's name and vehicle number")
+        else:
+            vehicle = db.get(Vehicle, vehicle_id) if vehicle_id else None
+            if vehicle is None or vehicle.owner_user_id != user.id:
+                raise BookingError("Choose one of your registered vehicles")
+            plate, vehicle_type = vehicle.plate_number, vehicle.vehicle_type
+        if db.query(SlotBooking.id).filter(
+                SlotBooking.plate_number == plate, SlotBooking.status.in_(BookingStatus.HOLDING),
+                SlotBooking.start_at < end, SlotBooking.end_at > start).first():
+            raise BookingError(f"{plate} already has a booking at that time", 409)
+        if db.query(WaitlistEntry.id).filter(
+                WaitlistEntry.plate_number == plate, WaitlistEntry.status == WaitStatus.WAITING,
+                WaitlistEntry.start_at < end, WaitlistEntry.end_at > start).first():
+            raise BookingError(f"{plate} is already on a waiting list for that time", 409)
+        try:
+            _choose_slot(db, office, user, vehicle_type, start, end, is_visitor=visitor is not None,
+                         prefer_ev=prefer_ev, prefer_accessible=prefer_accessible)
+        except NoFreeSlot:
+            pass
+        else:
+            raise BookingError("A slot is free for this time: book it instead", 409)
+        w = WaitlistEntry(
+            user_id=user.id, office_id=office.id, vehicle_id=None if visitor else vehicle_id, plate_number=plate,
+            vehicle_type=vehicle_type, visitor_name=visitor.name.strip() if visitor else None,
+            visitor_phone=(visitor.phone.strip() or None) if visitor else None, start_at=start, end_at=end,
+            prefer_ev=prefer_ev, prefer_accessible=prefer_accessible, notes=notes[:500], status=WaitStatus.WAITING,
+        )
+        db.add(w)
+        db.flush()
+        audit(db, user, "JOIN_WAITLIST", "waitlist", w.id, {"office": office.name, "plate": plate,
+                                                            "start": start.isoformat(), "end": end.isoformat()}, ip)
+        db.commit()
+        return w
+
+
+def leave_waitlist(db: Session, w: WaitlistEntry, actor: User, ip: str | None = None) -> WaitlistEntry:
+    with _lock:
+        db.refresh(w)
+        if w.status != WaitStatus.WAITING:
+            raise BookingError("You are no longer waiting: check your bookings", 409)
+        w.status = WaitStatus.CANCELLED
+        audit(db, actor, "LEAVE_WAITLIST", "waitlist", w.id, {}, ip)
+        db.commit()
+        return w
+
+
+def waitlist_position(db: Session, w: WaitlistEntry) -> int:
+    """1 = first in line among the people waiting for the same kind of slot at an overlapping time."""
+    ahead = db.query(func.count(WaitlistEntry.id)).filter(
+        WaitlistEntry.office_id == w.office_id, WaitlistEntry.status == WaitStatus.WAITING,
+        WaitlistEntry.vehicle_type == w.vehicle_type, WaitlistEntry.id < w.id,
+        WaitlistEntry.start_at < w.end_at, WaitlistEntry.end_at > w.start_at).scalar()
+    return ahead + 1
+
+
+def process_waitlist(db: Session, office_id: int | None = None) -> int:
+    """Give free slots to the people waiting, first come first served. Commits. Returns how many got one."""
+    assigned = 0
+    with _lock:
+        q = db.query(WaitlistEntry.id).filter(WaitlistEntry.status == WaitStatus.WAITING)
+        if office_id:
+            q = q.filter(WaitlistEntry.office_id == office_id)
+        for (wid,) in q.order_by(WaitlistEntry.id).limit(500).all():
+            w = db.get(WaitlistEntry, wid)
+            # a slot freed after the wanted start (e.g. a no-show) is booked from now on
+            start, end = max(ensure_aware(w.start_at), utcnow()), ensure_aware(w.end_at)
+            if (end - start).total_seconds() / 60 < int(settings_store.get(db, "booking_min_minutes")):
+                w.status = WaitStatus.EXPIRED
+                db.commit()
+                continue
+            if w.user is None or not w.user.is_active:
+                w.status = WaitStatus.CANCELLED
+                db.commit()
+                continue
+            visitor = Visitor(w.visitor_name, w.plate_number, w.vehicle_type, w.visitor_phone or "") if w.visitor_name else None
+            try:
+                b = create_booking(db, w.user, office_id=w.office_id, start=start, end=end, vehicle_id=w.vehicle_id,
+                                   visitor=visitor, prefer_ev=w.prefer_ev, prefer_accessible=w.prefer_accessible,
+                                   notes=w.notes)
+            except BookingError:
+                continue  # still nothing for this person; the next one may want another time or vehicle type
+            w.status, w.booking_id = WaitStatus.BOOKED, b.id
+            db.commit()
+            assigned += 1
+            tz = facility_tz(db)
+            notify.send_user_email(
+                w.user.email, f"Parking slot {b.slot_code} is yours",
+                f"A slot became free at {b.office.name}.\n\nSlot: {b.slot_code}\nVehicle: {b.plate_number}\n"
+                f"Time: {start.astimezone(tz):%d %b %Y %H:%M} to {end.astimezone(tz):%H:%M}\nBooking code: {b.code}\n\n"
+                "If you no longer need it, please cancel it under My bookings so someone else can use it.")
+    return assigned
+
+
 # ---------------------------------------------------------- maintenance
 def sweep(db: Session) -> dict:
     """Release no-shows and raise one overstay alert per booking. Run every minute."""
@@ -524,7 +644,8 @@ def sweep(db: Session) -> dict:
             )
             overstays += 1 if alert is not None else 0
         db.commit()
-    return {"released": released, "overstay_checked": overstays}
+        assigned = process_waitlist(db)
+    return {"released": released, "overstay_checked": overstays, "waitlist_assigned": assigned}
 
 
 def is_staff(user: User) -> bool:

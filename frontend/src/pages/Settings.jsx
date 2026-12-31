@@ -1,6 +1,6 @@
 import { useState } from "react";
-import { Save } from "lucide-react";
-import { get, put } from "../lib/api";
+import { Save, Send } from "lucide-react";
+import { get, post, put } from "../lib/api";
 import { useAuth } from "../lib/auth";
 import PasswordForm from "../components/PasswordForm";
 import { fmtDateTime } from "../lib/format";
@@ -19,6 +19,41 @@ function SystemStatus() {
       </div>
       <div className="bg-slate-50 rounded-lg p-3"><p className="text-xs text-slate-500">Camera workers</p><p className="font-semibold">{Object.keys(s.data.workers).length} running</p></div>
       <div className="bg-slate-50 rounded-lg p-3"><p className="text-xs text-slate-500">WebSocket clients</p><p className="font-semibold">{s.data.websocket_clients}</p></div>
+    </div>
+  );
+}
+
+function Notifications({ canManage }) {
+  const toast = useToast();
+  const st = useFetch(() => get("/api/settings/notifications"), []);
+  const [busy, setBusy] = useState(false);
+  const [result, setResult] = useState(null);
+  if (!st.data) return <Spinner />;
+  const test = async () => {
+    setBusy(true);
+    try {
+      setResult(await post("/api/settings/notifications/test"));
+      st.reload();
+    } catch (e) {
+      toast(e.message, "error");
+    } finally {
+      setBusy(false);
+    }
+  };
+  const rows = [["Email", "email", st.data.email_configured, "SMTP_HOST"], ["Telegram", "telegram", st.data.telegram_configured, "TELEGRAM_BOT_TOKEN"]];
+  return (
+    <div className="space-y-3 text-sm">
+      <div className="grid sm:grid-cols-2 gap-3">
+        {rows.map(([label, key, ok, env]) => (
+          <div key={key} className="bg-slate-50 rounded-lg p-3">
+            <p className="text-xs text-slate-500">{label}</p>
+            <p className="font-semibold">{ok ? "Set up" : `Not set up (${env} in .env)`}</p>
+            {(result?.[key] || st.data.last_result[key]) && <p className="text-xs text-slate-600 mt-1 break-words">Last message: {result?.[key] || st.data.last_result[key]}</p>}
+          </div>
+        ))}
+      </div>
+      <p className="text-slate-600">Choose the receivers in the &quot;notify&quot; fields under Processing rules and save, then send a test.</p>
+      {canManage && <Button variant="secondary" icon={Send} onClick={test} loading={busy}>Send test</Button>}
     </div>
   );
 }
@@ -79,6 +114,7 @@ export default function Settings() {
         {can("settings.manage") && <Button icon={Save} onClick={save}>Save settings</Button>}
       </PageHeader>
       <Card title="System status"><SystemStatus /></Card>
+      <Card title="Alerts by email and Telegram"><Notifications canManage={can("settings.manage")} /></Card>
       <Card title="Processing rules">
         {!st.data ? <Spinner /> : (
           <div className="grid md:grid-cols-2 xl:grid-cols-3 gap-4">

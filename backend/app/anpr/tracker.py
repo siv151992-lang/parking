@@ -8,6 +8,9 @@ A track triggers when its anchor point (bottom-centre of the box)
   * crosses the trigger line inside the detection zone, or
   * stays inside the zone for `presence_frames` frames with enough
     consistent plate reads (stop-and-go barrier lanes).
+When the zone has a `flow` ("down" / "up": the way vehicles of this camera's own
+direction move in the picture), the event also needs a clear movement up or down
+the picture, which tells a vehicle coming in from one going out.
 After triggering, the event is finalised once enough OCR reads agree, after
 `max_wait_frames`, or when the track disappears - whichever comes first.
 """
@@ -45,6 +48,7 @@ class TrackEvent:
     vehicle_crop: np.ndarray | None
     plate_crop: np.ndarray | None
     trigger: str  # "line" | "presence" | "lost"
+    movement: str | None = None  # "down" (towards the bottom of the picture) | "up" | None: not clear
 
 
 @dataclass
@@ -68,6 +72,25 @@ class Track:
     trigger_frame: int = 0
     emitted: bool = False
     prev_side: int | None = None
+    crossed: bool = False
+    movement: str | None = None
+
+
+MIN_MOVEMENT = 0.04  # share of the frame height a vehicle must move before its direction is trusted
+
+
+def resolve_direction(camera_direction: str, zone: dict | None, movement: str | None) -> tuple[str, bool]:
+    """(direction, wrong_way) of a vehicle that moved `movement` past a camera.
+
+    zone["flow"]: "any" (default: every vehicle counts in the camera's direction), "down" or "up".
+    zone["opposite"]: what a vehicle moving the other way is: "ignore" (one-way lane: not counted,
+    reported as wrong way) or "count" (two-way gate: counted in the opposite direction)."""
+    zone = zone or {}
+    flow = zone.get("flow", "any")
+    if flow not in ("down", "up") or movement is None or movement == flow:
+        return camera_direction, False
+    other = "EXIT" if camera_direction == "ENTRY" else "ENTRY"
+    return other, zone.get("opposite", "ignore") != "count"
 
 
 def iou(a, b) -> float:
@@ -178,6 +201,7 @@ class VehicleTracker:
             self.tracks[tr.id] = tr
             self._update_track(tr, d, frame, new=True)
 
+        directional = self.zone.get("flow", "any") in ("down", "up")
         events: list[TrackEvent] = []
         for tid, tr in list(self.tracks.items()):
             if tr.missed == 0:
@@ -186,9 +210,16 @@ class VehicleTracker:
                 side = 1 if ay >= line_y else -1
                 if in_zone:
                     tr.frames_in_zone += 1
-                    if not tr.triggered and tr.prev_side is not None and side != tr.prev_side:
+                    if tr.prev_side is not None and side != tr.prev_side:
+                        tr.crossed = True
+                    moved = (ay - tr.first_anchor[1]) / max(1, h)
+                    if not tr.triggered:
+                        tr.movement = None if abs(moved) < MIN_MOVEMENT else "down" if moved > 0 else "up"
+                    if directional and tr.movement is None:
+                        pass  # standing still or jitter: wait until it is clear which way it goes
+                    elif not tr.triggered and tr.crossed:
                         self._trigger(tr, "line")
-                    if not tr.triggered and tr.frames_in_zone >= self.presence_frames and self._votes(tr) >= self.min_votes:
+                    elif not tr.triggered and tr.frames_in_zone >= self.presence_frames and self._votes(tr) >= self.min_votes:
                         self._trigger(tr, "presence")
                 tr.prev_side = side
             # finalise
@@ -240,6 +271,7 @@ class VehicleTracker:
             track_id=tr.id, vehicle_type=vtype, vehicle_confidence=tr.vehicle_conf_max, plate_text=text,
             plate_confidence=conf, ocr_reads=len(tr.plate_reads), bbox=[float(v) for v in tr.bbox],
             vehicle_crop=tr.vehicle_crop, plate_crop=tr.plate_crop, trigger=reason,
+            movement=tr.movement,
         )
 
     def active_tracks(self) -> list[Track]:
