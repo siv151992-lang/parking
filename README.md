@@ -16,6 +16,8 @@ Only real cameras are shown. For testing without hardware, `SIMULATION_ENABLED=t
 
 ## Easiest start (Windows)
 
+Full step-by-step guide: [INSTALL_GUIDE.md](INSTALL_GUIDE.md).
+
 1. Install [Docker Desktop](https://www.docker.com/products/docker-desktop/) and [Git](https://git-scm.com/download/win).
 2. Download the project: `git clone https://github.com/siv151992-lang/parking.git` (into your user folder, not `C:\Windows\System32`).
 3. Double-click **`start.bat`**. The first start builds everything (10–20 minutes). The browser then opens <http://localhost:8000>; log in as `admin` / `Admin@123`. You are then asked to choose your own password: the app cannot be used with the default one.
@@ -26,6 +28,7 @@ Only real cameras are shown. For testing without hardware, `SIMULATION_ENABLED=t
 | `stop.bat` | Stops the app (data is kept) |
 | `update.bat` | Downloads the latest version and restarts |
 | `remove-demo-data.bat` | Deletes simulated cameras and everything they recorded, and switches off the demo logins that still have their demo password; real data is kept |
+| `reset-admin-password.bat` | Sets a new password for the admin account (e.g. forgotten), run on the parking PC; data is kept |
 | `enable-plate-reading.bat` | Turns on number plate reading for real cameras (one-time download of about 1-2 GB, 20-40 minutes) |
 | `demo-data.bat` | Testing only (needs `SIMULATION_ENABLED=true` in `.env`): adds simulated demo cameras and sample history (all marked SIM) |
 
