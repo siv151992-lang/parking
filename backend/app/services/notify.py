@@ -124,6 +124,8 @@ def send_user_email(to: str | None, subject: str, body: str):
 def wanted(cfg: dict, alert: dict) -> bool:
     if not cfg["notify_enabled"] or (alert.get("is_simulated") and not cfg["notify_simulated"]):
         return False
+    if (alert.get("data") or {}).get("reason") == "long_stay":
+        return True  # parking reminders (24 h / 48 h) are always sent, whatever the minimum level
     return RANK.get(alert.get("severity"), 0) >= RANK.get(cfg["notify_min_severity"], 2)
 
 

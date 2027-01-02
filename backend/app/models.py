@@ -169,6 +169,7 @@ class AlertType:
     UNMATCHED_EXIT = "UNMATCHED_EXIT"
     SUSPICIOUS_VEHICLE = "SUSPICIOUS_VEHICLE"
     COUNT_MISMATCH = "COUNT_MISMATCH"
+    LONG_STAY = "LONG_STAY"  # vehicle parked longer than a reminder limit (24 h, 48 h)
 
 
 class SlotStatus:

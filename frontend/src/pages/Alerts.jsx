@@ -6,7 +6,7 @@ import { useLiveRefresh } from "../lib/realtime";
 import { fmtDateTime, sinceNow } from "../lib/format";
 import { Badge, Button, Card, PageHeader, Pagination, Plate, Select, SimBadge, Spinner, useFetch, useToast } from "../components/ui";
 
-const TYPES = ["CAMERA_OFFLINE", "CAMERA_ONLINE", "CAPACITY_WARNING", "CAPACITY_FULL", "OCR_FAILED", "DUPLICATE_DETECTION", "UNMATCHED_EXIT", "SUSPICIOUS_VEHICLE", "COUNT_MISMATCH"];
+const TYPES = ["CAMERA_OFFLINE", "CAMERA_ONLINE", "CAPACITY_WARNING", "CAPACITY_FULL", "OCR_FAILED", "DUPLICATE_DETECTION", "UNMATCHED_EXIT", "SUSPICIOUS_VEHICLE", "COUNT_MISMATCH", "LONG_STAY"];
 const SEV = { CRITICAL: [AlertOctagon, "text-red-600 bg-red-50"], WARNING: [AlertTriangle, "text-amber-600 bg-amber-50"], INFO: [Info, "text-blue-600 bg-blue-50"] };
 
 export default function Alerts() {
@@ -36,7 +36,7 @@ export default function Alerts() {
       </PageHeader>
       <Card bodyClass="p-0">
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 p-3 border-b border-slate-100">
-          <Select value={f.alert_type} onChange={(e) => setF({ ...f, alert_type: e.target.value, page: 1 })} options={[{ value: "", label: "All alert types" }, ...TYPES.map((t) => ({ value: t, label: t.replaceAll("_", " ") }))]} />
+          <Select value={f.alert_type} onChange={(e) => setF({ ...f, alert_type: e.target.value, page: 1 })} options={[{ value: "", label: "All alert types" }, ...TYPES.map((t) => ({ value: t, label: t === "LONG_STAY" ? "PARKED 24 / 48 HOURS" : t.replaceAll("_", " ") }))]} />
           <Select value={f.severity} onChange={(e) => setF({ ...f, severity: e.target.value, page: 1 })} options={[{ value: "", label: "All severities" }, { value: "CRITICAL", label: "Critical" }, { value: "WARNING", label: "Warning" }, { value: "INFO", label: "Info" }]} />
           <Select value={f.resolved} onChange={(e) => setF({ ...f, resolved: e.target.value, page: 1 })} options={[{ value: "false", label: "Open" }, { value: "true", label: "Resolved" }, { value: "", label: "All" }]} />
         </div>

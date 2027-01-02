@@ -14,9 +14,9 @@ from .anpr.manager import camera_manager
 from .api import admin, alerts, auth, cameras, cameras_bulk, dashboard, displays, office_parking, detections, occupancy, reports, rows, transactions, users, vehicles
 from .config import BASE_DIR, settings
 from .database import SessionLocal, engine
-from .models import Alert, AlertType, ParkingSession, Role, SessionStatus, Severity, User, VehicleDetection
+from .models import AlertType, ParkingSession, Role, Severity, User, VehicleDetection
 from .security import hash_password
-from .services import events, settings_store
+from .services import events, long_stay, settings_store
 from .services.alerts import create_alert
 from .services.occupancy import ensure_capacity_rows, reconcile
 from .services.timeutil import utcnow
@@ -98,7 +98,7 @@ def purge_old_detections(db, retention_days: int, batch: int = 2000, budget_seco
 
 
 def maintenance_tick(state: dict):
-    """Runs every minute: reconciliation, overstay detection, retention."""
+    """Runs every minute: reconciliation, long-stay reminders, retention."""
     db = SessionLocal()
     try:
         cfg = settings_store.get_all(db)
@@ -107,18 +107,8 @@ def maintenance_tick(state: dict):
             create_alert(db, AlertType.COUNT_MISMATCH, Severity.CRITICAL, "Vehicle count mismatch detected",
                          f"Entries - exits = {rec['expected_inside']} but {rec['active_sessions']} active sessions.",
                          data=rec, dedupe_seconds=3600)
-        limit = utcnow() - timedelta(hours=float(cfg["max_parking_hours"]))
-        overstays = db.query(ParkingSession).filter(ParkingSession.status == SessionStatus.ACTIVE, ParkingSession.entry_time < limit).limit(200).all()
-        if overstays:
-            alerted = {sid for (sid,) in db.query(Alert.session_id).filter(
-                Alert.alert_type == AlertType.SUSPICIOUS_VEHICLE, Alert.session_id.in_([s.id for s in overstays]))}
-            for s in overstays:
-                if s.id not in alerted:
-                    create_alert(db, AlertType.SUSPICIOUS_VEHICLE, Severity.WARNING,
-                                 f"Overstay: {s.plate_number or 'unread vehicle'} parked > {cfg['max_parking_hours']}h",
-                                 f"Inside since {s.entry_time:%Y-%m-%d %H:%M} UTC (session #{s.id}).",
-                                 session_id=s.id, plate_number=s.plate_number, is_simulated=s.is_simulated,
-                                 data={"reason": "overstay"})
+        long_stay.check(db)  # reminders after 24 h / 48 h parked
+        db.commit()
         from .services.bookings import sweep as booking_sweep
         booking_sweep(db)
         if utcnow() - state.get("last_purge", utcnow() - timedelta(days=2)) > timedelta(hours=24):

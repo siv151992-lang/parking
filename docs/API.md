@@ -113,6 +113,10 @@ Cameras have an optional `office_id` (POST / PUT `/api/cameras`): plates read by
 
 WebSocket event `booking` is sent on every booking change.
 
+## Parking reminders
+
+The maintenance job creates a `LONG_STAY` alert when a vehicle has been inside for each limit in the setting `parking_reminder_hours` (default `24, 48`; the last limit is CRITICAL, the others WARNING; one per vehicle per limit). These reminders are also sent by email / Telegram whenever notifications are on, whatever `notify_min_severity` is.
+
 ## LED displays
 
 Administration (`occupancy.view` to read, `occupancy.manage` to change): `GET/POST /api/display-signs`, `PUT/DELETE /api/display-signs/{id}`, `POST /api/display-signs/{id}/new-link`, `GET /api/display-signs/{id}/preview`.

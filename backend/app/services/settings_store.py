@@ -23,7 +23,7 @@ DEFAULTS: dict = {
     "duplicate_alerts_enabled": True,
     "suspicious_repeat_entries": 3,
     "suspicious_window_minutes": 30,
-    "max_parking_hours": 24,
+    "parking_reminder_hours": "24, 48",
     "capacity_alerts_enabled": True,
     # alerts sent outside the dashboard
     "notify_enabled": False,
@@ -62,7 +62,7 @@ DESCRIPTIONS = {
     "duplicate_alerts_enabled": "Raise an alert for duplicate entry attempts",
     "suspicious_repeat_entries": "Entries by the same plate within the window that are flagged suspicious",
     "suspicious_window_minutes": "Window for repeated entry detection",
-    "max_parking_hours": "Sessions longer than this raise an overstay alert",
+    "parking_reminder_hours": "Remind when a vehicle has been parked this many hours (comma separated, e.g. 24, 48; empty = off). Sent by email / Telegram too when set up",
     "capacity_alerts_enabled": "Raise alerts when categories reach their threshold / capacity",
     "notify_enabled": "Also send alerts by email / Telegram (the mail server and bot token are set in .env)",
     "notify_min_severity": "Least important alert that is sent: INFO, WARNING or CRITICAL",
@@ -118,6 +118,9 @@ def update(db: Session, changes: dict) -> dict:
             value = int(value)
         if not isinstance(value, expected) or (expected is int and isinstance(value, bool)):
             raise ValueError(f"{key} must be {expected.__name__}")
+        if key == "parking_reminder_hours":
+            from .long_stay import fmt_hours, parse_hours
+            value = ", ".join(fmt_hours(h) for h in parse_hours(value))  # raises ValueError for bad input
         if key == "notify_min_severity":
             value = value.strip().upper()
             if value not in ("INFO", "WARNING", "CRITICAL"):
