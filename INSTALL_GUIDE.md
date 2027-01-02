@@ -6,7 +6,7 @@ This guide installs the parking system on one Windows PC in the office. That PC 
 
 ## What you need
 
-| | |
+| Item | Requirement |
 |---|---|
 | PC | Windows 10 or 11, 64-bit, that stays switched on |
 | Memory | 8 GB RAM minimum, **16 GB recommended** (plate reading uses a lot) |
@@ -37,7 +37,7 @@ Choose **one** way.
 
 1. Copy **parking.zip** to the PC.
 2. Right-click it → **Extract All…** → extract to **`C:\Users\<your name>\`**.
-   You now have the folder **`C:\Users\<your name>\parking`**.
+    You now have the folder **`C:\Users\<your name>\parking`**.
 
 > Do **not** put it in `C:\Windows\System32` or `C:\Program Files`: Windows blocks changes there.
 > With the zip, `update.bat` cannot download updates. To update, get a new zip (see Step 11).
@@ -64,9 +64,9 @@ You now have the folder **`C:\Users\<your name>\parking`**.
 1. Open the **parking** folder.
 2. Double-click **`start.bat`**. If Windows shows *"Windows protected your PC"*, click **More info → Run anyway**.
 3. A black window shows the progress. The first time, it:
-   * creates the settings file **`.env`** with a random secret key, and switches number plate reading on;
-   * downloads and builds everything, including the plate-reading engine (about 2–3 GB). **This takes 20–40 minutes.**
-   * If a download stops (slow internet), it tries again up to 3 times; finished downloads are kept. If it still fails, just double-click `start.bat` again.
+    * creates the settings file **`.env`** with a random secret key, and switches number plate reading on;
+    * downloads and builds everything, including the plate-reading engine (about 2–3 GB). **This takes 20–40 minutes.**
+    * If a download stops (slow internet), it tries again up to 3 times; finished downloads are kept. If it still fails, just double-click `start.bat` again.
 4. When it is ready, the browser opens **<http://localhost:8000>** and the window shows:
 
 ```
@@ -109,10 +109,10 @@ Later starts take a few seconds.
 ## Step 7: Cameras
 
 1. **Cameras → Add camera**:
-   * **Name**: e.g. *Main gate in*
-   * **Camera position**: *Main gate · vehicles coming in* (or *going out*, or a row)
-   * **IP address**, **username**, **password** of the camera
-   * **Save**. The video address is found automatically.
+    * **Name**: e.g. *Main gate in*
+    * **Camera position**: *Main gate · vehicles coming in* (or *going out*, or a row)
+    * **IP address**, **username**, **password** of the camera
+    * **Save**. The video address is found automatically.
 2. Many cameras: **Cameras → Add many** and paste from Excel (Name, Position, IP address, Username, Password).
 3. **Live Cameras** shows the video. Drive a car past: the plate should appear under **Vehicles In / Out**.
 
@@ -167,7 +167,8 @@ SMTP_FROM=parking@yourcompany.com
 TELEGRAM_BOT_TOKEN=123456:ABC...
 ```
 
-   Save it as a normal text file (*File → Save*; never choose "Unicode" encoding).
+Save it as a normal text file (*File → Save*; never choose "Unicode" encoding).
+
 2. Double-click **`start.bat`** to apply it.
 3. **Settings**: tick **notify enabled**, fill **notify email to** (addresses) and / or **notify telegram chat ids**, **Save settings**, then **Send test** under *Alerts by email and Telegram*.
 
