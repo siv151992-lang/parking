@@ -6,6 +6,7 @@ from ..deps import client_ip, require
 from ..models import EntryTransaction, ExitTransaction, ParkingSession, Vehicle, VehicleDetection
 from ..schemas import VehicleCreate, VehicleUpdate
 from ..serializers import detection_out, entry_out, exit_out, session_out, vehicle_out
+from ..services.gates import normalize_tag
 from ..services import settings_store
 from ..services.audit import audit
 from ..services.plates import is_valid_plate, normalize_plate
@@ -38,13 +39,27 @@ def create_vehicle(body: VehicleCreate, request: Request, db: Session = Depends(
         raise HTTPException(400, "Invalid registration number")
     if db.query(Vehicle).filter(Vehicle.plate_number == plate).first():
         raise HTTPException(409, "Vehicle already registered")
+    tag = _tag(db, body.rfid_tag, None)
     v = Vehicle(plate_number=plate, vehicle_type=body.vehicle_type, is_reserved=body.is_reserved,
-                is_blacklisted=body.is_blacklisted, owner_name=body.owner_name, notes=body.notes)
+                is_blacklisted=body.is_blacklisted, owner_name=body.owner_name, notes=body.notes, rfid_tag=tag)
     db.add(v)
     db.flush()
     audit(db, user, "CREATE_VEHICLE", "vehicle", v.id, body.model_dump(), client_ip(request))
     db.commit()
     return vehicle_out(v)
+
+
+def _tag(db: Session, raw: str | None, vehicle_id: int | None) -> str | None:
+    """Normalised RFID card number, or None; 409 if another vehicle has the card."""
+    tag = normalize_tag(raw)
+    if not tag:
+        return None
+    if len(tag) < 4:
+        raise HTTPException(400, "RFID card number is too short")
+    other = db.query(Vehicle).filter(Vehicle.rfid_tag == tag, Vehicle.id != (vehicle_id or 0)).first()
+    if other:
+        raise HTTPException(409, f"This RFID card is already linked to {other.plate_number}")
+    return tag
 
 
 @router.put("/{vid}")
@@ -53,6 +68,8 @@ def update_vehicle(vid: int, body: VehicleUpdate, request: Request, db: Session 
     if not v:
         raise HTTPException(404, "Vehicle not found")
     changes = body.model_dump(exclude_unset=True)
+    if "rfid_tag" in changes:
+        changes["rfid_tag"] = _tag(db, changes["rfid_tag"], v.id)
     for k, val in changes.items():
         setattr(v, k, val)
     audit(db, user, "UPDATE_VEHICLE", "vehicle", v.id, {"plate": v.plate_number, **changes}, client_ip(request))

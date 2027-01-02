@@ -1,3 +1,4 @@
+import { GateBar } from "./Gates";
 import { useEffect, useRef, useState } from "react";
 import { Columns2, Columns3, Maximize2, RefreshCw, Square, Syringe, VideoOff } from "lucide-react";
 import { api, authUrl, get, post } from "../lib/api";
@@ -145,6 +146,7 @@ export default function LiveMonitoring() {
           </Button>
         )}
       </PageHeader>
+      <GateBar />
 
       <div className="grid grid-cols-1 2xl:grid-cols-4 gap-5">
         <div className={`min-w-0 2xl:col-span-3 grid ${grid} gap-4 content-start`}>

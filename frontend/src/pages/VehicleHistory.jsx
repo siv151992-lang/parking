@@ -160,7 +160,7 @@ function Registry({ onPlate }) {
   const [form, setForm] = useState(null);
   const save = async () => {
     try {
-      if (form.id) await put(`/api/vehicles/${form.id}`, { vehicle_type: form.vehicle_type, is_reserved: form.is_reserved, is_blacklisted: form.is_blacklisted, owner_name: form.owner_name, notes: form.notes });
+      if (form.id) await put(`/api/vehicles/${form.id}`, { vehicle_type: form.vehicle_type, is_reserved: form.is_reserved, is_blacklisted: form.is_blacklisted, owner_name: form.owner_name, notes: form.notes, rfid_tag: form.rfid_tag || "" });
       else await post("/api/vehicles", form);
       toast("Vehicle saved", "success");
       setForm(null);
@@ -174,14 +174,14 @@ function Registry({ onPlate }) {
       <div className="flex flex-wrap gap-2 p-3 border-b border-slate-100">
         <div className="w-56"><Input placeholder="Search plate" value={f.q} onChange={(e) => setF({ ...f, q: e.target.value, page: 1 })} /></div>
         <div className="w-48"><Select value={f.flag} onChange={(e) => setF({ ...f, flag: e.target.value, page: 1 })} options={[{ value: "", label: "All vehicles" }, { value: "reserved", label: "Reserved (whitelist)" }, { value: "blacklisted", label: "Blacklisted" }]} /></div>
-        {can("vehicles.manage") && <Button className="ml-auto" icon={Plus} onClick={() => setForm({ plate_number: "", vehicle_type: "CAR", is_reserved: false, is_blacklisted: false, owner_name: "", notes: "" })}>Register vehicle</Button>}
+        {can("vehicles.manage") && <Button className="ml-auto" icon={Plus} onClick={() => setForm({ plate_number: "", vehicle_type: "CAR", is_reserved: false, is_blacklisted: false, owner_name: "", notes: "", rfid_tag: "" })}>Register vehicle</Button>}
       </div>
       {!data.data ? <Spinner /> : (
         <>
           <Table rows={data.data.items} onRowClick={(v) => onPlate(v.plate_number)} columns={[
             { key: "plate_number", label: "Reg. No.", render: (v) => <Plate value={v.plate_number} /> },
             { key: "vehicle_type", label: "Type", render: (v) => VEHICLE_TYPES[v.vehicle_type] },
-            { key: "flags", label: "Flags", render: (v) => <span className="flex gap-1">{v.is_reserved && <Badge color="violet">Reserved</Badge>}{v.is_blacklisted && <Badge color="red">Blacklisted</Badge>}</span> },
+            { key: "flags", label: "Flags", render: (v) => <span className="flex gap-1">{v.is_reserved && <Badge color="violet">Reserved</Badge>}{v.is_blacklisted && <Badge color="red">Blacklisted</Badge>}{v.rfid_tag && <Badge color="green" title={`RFID card ${v.rfid_tag}`}>RFID</Badge>}</span> },
             { key: "owner_name", label: "Owner" },
             { key: "total_visits", label: "Visits" },
             { key: "last_seen_at", label: "Last seen", render: (v) => fmtDateTime(v.last_seen_at) },
@@ -198,6 +198,9 @@ function Registry({ onPlate }) {
             <Field label="Vehicle type"><Select value={form.vehicle_type} onChange={(e) => setForm({ ...form, vehicle_type: e.target.value })} options={Object.entries(VEHICLE_TYPES).map(([value, label]) => ({ value, label }))} /></Field>
             <Field label="Owner"><Input value={form.owner_name} onChange={(e) => setForm({ ...form, owner_name: e.target.value })} /></Field>
             <Field label="Notes"><Input value={form.notes} onChange={(e) => setForm({ ...form, notes: e.target.value })} /></Field>
+            <Field label="RFID card number" hint="Printed on the card, or shown in the gate's serial monitor / the 'Unknown RFID card' alert. Empty = no card. A card opens gates with RFID on.">
+              <Input value={form.rfid_tag || ""} onChange={(e) => setForm({ ...form, rfid_tag: e.target.value.toUpperCase() })} placeholder="04A31F9C" />
+            </Field>
             <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={form.is_reserved} onChange={(e) => setForm({ ...form, is_reserved: e.target.checked })} /> Reserved parking (counts against the Reserved category)</label>
             <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={form.is_blacklisted} onChange={(e) => setForm({ ...form, is_blacklisted: e.target.checked })} /> Blacklisted (raises a suspicious-vehicle alert on detection)</label>
           </div>

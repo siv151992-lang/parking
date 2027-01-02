@@ -28,6 +28,8 @@ PERMISSIONS: dict[str, set[str]] = {
     "settings.view": {SA, PM},
     "settings.manage": {SA},
     "audit.view": {SA, PM},
+    "gates.open": {SA, PM, SO},               # open a barrier by hand, see gates
+    "gates.manage": {SA, PM},                 # add / change barrier controllers
     # office parking reservations
     "offices.view": {SA, PM, SO, RV, EM},
     "offices.manage": {SA, PM},

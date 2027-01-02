@@ -138,6 +138,7 @@ class PresenceClose:
 
 class TxSource:
     ANPR = "ANPR"
+    RFID = "RFID"
     SIMULATED = "SIMULATED"
     MANUAL = "MANUAL"
     SYSTEM = "SYSTEM"
@@ -283,6 +284,7 @@ class Vehicle(TimestampMixin, Base):
     total_visits: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
     # employee who registered this vehicle (office parking); ANPR-only vehicles have none
     owner_user_id: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"), index=True)
+    rfid_tag: Mapped[str | None] = mapped_column(String(32), unique=True)  # RFID card / windscreen tag (upper-case hex)
 
 
 # ----------------------------------------------------- vehicle_detections
@@ -353,6 +355,7 @@ class ParkingSession(TimestampMixin, Base):
     entry_confidence: Mapped[float] = mapped_column(Float, default=0.0, nullable=False)
     exit_confidence: Mapped[float | None] = mapped_column(Float)
     entry_vehicle_image: Mapped[str | None] = mapped_column(String(255))
+    ticket_token: Mapped[str | None] = mapped_column(String(32), unique=True)  # digital parking ticket link /ticket/<token>
     entry_plate_image: Mapped[str | None] = mapped_column(String(255))
     exit_vehicle_image: Mapped[str | None] = mapped_column(String(255))
     exit_plate_image: Mapped[str | None] = mapped_column(String(255))
@@ -478,6 +481,8 @@ class Office(TimestampMixin, Base):
     latitude: Mapped[float | None] = mapped_column(Float)
     longitude: Mapped[float | None] = mapped_column(Float)
     is_24h: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    is_covered: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)  # covered / basement vs open air
+    facilities: Mapped[list | None] = mapped_column(JSONType)  # e.g. ["CCTV", "Security guard", "Lift"]
     open_time: Mapped[str] = mapped_column(String(5), default="07:00", nullable=False)   # HH:MM, office time zone
     close_time: Mapped[str] = mapped_column(String(5), default="22:00", nullable=False)
     is_active: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
@@ -600,6 +605,38 @@ class WaitlistEntry(TimestampMixin, Base):
 
     user = relationship("User", lazy="selectin")
     office = relationship("Office", lazy="selectin")
+
+
+# ------------------------------------------------------------ gate_devices
+class GateOpenPolicy:
+    REGISTERED = "REGISTERED"  # employee / reserved vehicles (and RFID cards) only
+    ANY = "ANY"                # every vehicle the camera counts (not blacklisted): typical for exits
+    MANUAL = "MANUAL"          # only the Open button
+
+
+class GateDevice(TimestampMixin, Base):
+    """A barrier (boom gate) driven by a small controller (ESP32 with a relay / servo, optional RFID reader).
+    The controller polls /api/gate/<token>/poll about every second and opens when told to; it posts card
+    reads to /api/gate/<token>/rfid. The token is the controller's only secret."""
+    __tablename__ = "gate_devices"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    name: Mapped[str] = mapped_column(String(64), unique=True, nullable=False)
+    token: Mapped[str] = mapped_column(String(64), unique=True, nullable=False)
+    direction: Mapped[str] = mapped_column(String(8), default="ENTRY", nullable=False)
+    camera_id: Mapped[int | None] = mapped_column(ForeignKey("cameras.id", ondelete="SET NULL"), index=True)
+    open_policy: Mapped[str] = mapped_column(String(12), default=GateOpenPolicy.REGISTERED, nullable=False)
+    rfid_enabled: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
+    pulse_ms: Mapped[int] = mapped_column(Integer, default=5000, nullable=False)  # how long the barrier stays up
+    is_active: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
+    pending_open_at: Mapped[datetime | None] = mapped_column(UTCDateTime())  # an open command waiting for the poll
+    pending_reason: Mapped[str] = mapped_column(String(160), default="", nullable=False)
+    last_open_at: Mapped[datetime | None] = mapped_column(UTCDateTime())
+    last_open_reason: Mapped[str] = mapped_column(String(160), default="", nullable=False)
+    last_seen_at: Mapped[datetime | None] = mapped_column(UTCDateTime())
+    last_seen_ip: Mapped[str | None] = mapped_column(String(64))
+
+    camera = relationship("Camera", lazy="selectin")
 
 
 # ---------------------------------------------------------- display_signs

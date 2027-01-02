@@ -14,6 +14,7 @@ const Dashboard = lazy(() => import("./pages/Dashboard"));
 const LiveMonitoring = lazy(() => import("./pages/LiveMonitoring"));
 const Occupancy = lazy(() => import("./pages/Occupancy"));
 const Displays = lazy(() => import("./pages/Displays"));
+const Gates = lazy(() => import("./pages/Gates"));
 const Reports = lazy(() => import("./pages/Reports"));
 const Settings = lazy(() => import("./pages/Settings"));
 const Users = lazy(() => import("./pages/Users"));
@@ -111,6 +112,7 @@ export default function App() {
           <Route path="history" element={<Guard perm="vehicles.view"><VehicleHistory /></Guard>} />
           <Route path="occupancy" element={<Guard perm="occupancy.view"><Occupancy /></Guard>} />
           <Route path="displays" element={<Guard perm="occupancy.view"><Displays /></Guard>} />
+          <Route path="gates" element={<Guard perm="gates.open"><Gates /></Guard>} />
           <Route path="reports" element={<Guard perm="reports.view"><Reports /></Guard>} />
           <Route path="alerts" element={<Guard perm="alerts.view"><Alerts /></Guard>} />
           <Route path="users" element={<Guard perm="users.manage"><Users /></Guard>} />

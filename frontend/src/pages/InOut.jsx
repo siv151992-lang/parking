@@ -1,6 +1,7 @@
 import { useSearchParams } from "react-router-dom";
 import { ArrowDownToLine, ArrowUpFromLine } from "lucide-react";
 import { VehicleEntry, VehicleExit } from "./Transactions";
+import { GateBar } from "./Gates";
 
 /** Vehicle entries and exits on one page, as two tabs. */
 export default function InOut() {
@@ -17,6 +18,7 @@ export default function InOut() {
           </button>
         ))}
       </div>
+      <GateBar />
       {tab === "entry" ? <VehicleEntry /> : <VehicleExit />}
     </div>
   );

@@ -89,6 +89,7 @@ class DetectionEvent:
     bbox: list | None = None
     is_simulated: bool = False
     wrong_way: bool = False  # moved against the camera's one-way lane: recorded, never counted
+    source: str | None = None  # e.g. TxSource.RFID; default: ANPR (or SIMULATED)
 
 
 def category_for(vehicle_type: str, vehicle: Vehicle | None) -> str:
@@ -319,7 +320,7 @@ def _process(db: Session, camera_id: int | None, ev: DetectionEvent) -> dict:
     plate_ok = format_ok and ev.plate_confidence >= min_conf
     low_conf_text = plate if (format_ok and not plate_ok) else None
     stored_plate = plate if plate_ok else None
-    source = TxSource.SIMULATED if ev.is_simulated else TxSource.ANPR
+    source = ev.source or (TxSource.SIMULATED if ev.is_simulated else TxSource.ANPR)
 
     if ev.wrong_way and camera:
         det = _record_detection(db, camera, ev, direction, stored_plate, DetectionStatus.WRONG_WAY,
@@ -366,6 +367,13 @@ def _process(db: Session, camera_id: int | None, ev: DetectionEvent) -> dict:
                                                is_simulated=ev.is_simulated, detection_id=result.get("detection_id"))
         if booking:
             result["booking"] = booking
+    # barrier at this camera: open it for vehicles the gate's rule allows (never for simulated cameras)
+    if camera is not None:
+        from . import gates  # local import: gates imports this module
+        opened = gates.on_detection(db, camera, stored_plate, result.get("status"), is_simulated=ev.is_simulated,
+                                    source=source)
+        if opened:
+            result["gates"] = opened
     return result
 
 

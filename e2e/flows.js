@@ -187,12 +187,19 @@ const toast = (p, text) => p.waitForSelector(`text=${text}`, { timeout: 8000 });
     await toast(p, 'Settings saved');
   });
 
-  await step('alerts: mark all read clears the badge', async () => {
+  await step('alerts: mark all read marks every existing alert read', async () => {
     await p.goto(BASE + '/alerts');
+    const clicked = Date.now();
     await p.click('button:has-text("Mark all read")');
     await p.waitForTimeout(1000);
-    const badge = await p.locator('a[href="/alerts"] span.bg-red-500').count();
-    if (badge) throw new Error('unread badge still shown');
+    // the (simulated) cameras keep creating alerts: only alerts older than the click must be read now
+    const older = await p.evaluate(async (t0) => {
+      const tok = localStorage.getItem('sp_token');
+      const r = await fetch('/api/alerts?unread=true&page_size=200', { headers: { Authorization: `Bearer ${tok}` } });
+      const d = await r.json();
+      return d.items.filter((a) => new Date(a.created_at).getTime() < t0 - 2000).length;
+    }, clicked);
+    if (older) throw new Error(`${older} alerts from before the click are still unread`);
   });
 
   await step('operator: limited menu, no access to users/cameras setup', async () => {

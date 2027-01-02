@@ -1,8 +1,8 @@
 """Pydantic request schemas (validated input for the REST API)."""
 from datetime import datetime, timedelta, timezone
-from typing import Literal
+from typing import Annotated, Literal
 
-from pydantic import BaseModel, EmailStr, Field, field_validator
+from pydantic import BaseModel, EmailStr, Field, StringConstraints, field_validator
 
 RoleT = Literal["SUPER_ADMIN", "PARKING_MANAGER", "SECURITY_OPERATOR", "REPORT_VIEWER", "EMPLOYEE"]
 DirectionT = Literal["ENTRY", "EXIT"]
@@ -178,6 +178,7 @@ class VehicleUpdate(BaseModel):
     is_blacklisted: bool | None = None
     owner_name: str | None = Field(None, max_length=128)
     notes: str | None = Field(None, max_length=2000)
+    rfid_tag: str | None = Field(None, max_length=64)  # "" removes the card
 
 
 class VehicleCreate(BaseModel):
@@ -187,6 +188,7 @@ class VehicleCreate(BaseModel):
     is_blacklisted: bool = False
     owner_name: str = Field("", max_length=128)
     notes: str = Field("", max_length=2000)
+    rfid_tag: str = Field("", max_length=64)
 
 
 class CapacityUpdate(BaseModel):
@@ -227,6 +229,9 @@ class RowCountIn(BaseModel):
 HHMM = r"^([01]\d|2[0-3]):[0-5]\d$"
 
 
+Facility = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=40)]
+
+
 class OfficeIn(BaseModel):
     name: str = Field(min_length=2, max_length=128)
     city: str = Field("", max_length=64)
@@ -234,6 +239,8 @@ class OfficeIn(BaseModel):
     latitude: float | None = Field(None, ge=-90, le=90)
     longitude: float | None = Field(None, ge=-180, le=180)
     is_24h: bool = False
+    is_covered: bool = False
+    facilities: list[Facility] = Field(default_factory=list, max_length=20)
     open_time: str = Field("07:00", pattern=HHMM)
     close_time: str = Field("22:00", pattern=HHMM)
     is_active: bool = True
@@ -247,6 +254,8 @@ class OfficeUpdate(BaseModel):
     latitude: float | None = Field(None, ge=-90, le=90)
     longitude: float | None = Field(None, ge=-180, le=180)
     is_24h: bool | None = None
+    is_covered: bool | None = None
+    facilities: list[Facility] | None = Field(None, max_length=20)
     open_time: str | None = Field(None, pattern=HHMM)
     close_time: str | None = Field(None, pattern=HHMM)
     is_active: bool | None = None

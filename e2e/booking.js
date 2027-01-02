@@ -267,6 +267,85 @@ const tomorrow = () => { const d = new Date(Date.now() + 86400000); return d.toI
     await ctx.close();
   });
 
+  await step('gates: add a barrier, open it by hand, the controller poll gets the command once', async () => {
+    const ctx = await b.newContext({ viewport: { width: 1440, height: 900 }, timezoneId: 'Asia/Kolkata' });
+    const a = await login(ctx, 'manager', 'Manager@123', 'manager6');
+    await a.goto(BASE + '/gates');
+    await a.click('button:has-text("Add gate")');
+    const dlg = a.locator('[role=dialog]');
+    const name = 'Barrier ' + Date.now().toString().slice(-5);
+    await dlg.locator('input[placeholder="Main gate in"]').fill(name);
+    await dlg.locator('button:has-text("Save")').click();
+    await toast(a, 'Gate added');
+    const poll = (await a.locator('code').allTextContents()).find((l) => l.endsWith('/poll'));
+    const dev = await b.newContext();
+    if ((await (await dev.request.get(poll)).json()).open !== false) throw new Error('opened before asked');
+    await a.click(`button:has-text("Open ${name}")`);
+    await toast(a, name);
+    const r = await (await dev.request.get(poll)).json();
+    if (r.open !== true) throw new Error('poll did not get the open command');
+    if ((await (await dev.request.get(poll)).json()).open !== false) throw new Error('command handed over twice');
+    await a.reload();
+    await a.waitForSelector(`text=${name}`);
+    await a.waitForSelector('text=Online');
+    // guards see the barrier buttons on Vehicles In / Out
+    await a.goto(BASE + '/entries');
+    await a.waitForSelector(`button:has-text("Open ${name}")`);
+    await dev.close();
+    await ctx.close();
+  });
+
+  await step('RFID card on a vehicle, card at the gate counts the entry; digital ticket opens', async () => {
+    const ctx = await b.newContext({ viewport: { width: 1440, height: 900 }, timezoneId: 'Asia/Kolkata' });
+    const a = await login(ctx, 'manager', 'Manager@123', 'manager7');
+    await a.goto(BASE + '/history');
+    await a.click('button:has-text("Registered vehicles")');
+    await a.click('button:has-text("Register vehicle")');
+    const dlg = a.locator('[role=dialog]');
+    const plate = 'MH04RF' + String(Date.now()).slice(-4);
+    await dlg.locator('label:has-text("Registration number") input').fill(plate);
+    await dlg.locator('input[placeholder="04A31F9C"]').fill('e2e ' + plate.slice(-4) + 'cafe');
+    await dlg.locator('button:has-text("Save")').click();
+    await toast(a, 'Vehicle saved');
+    await a.goto(BASE + '/gates');
+    await a.waitForSelector('code:has-text("/rfid")');
+    const rfid = (await a.locator('code').allTextContents()).find((l) => l.endsWith('/rfid'));
+    const dev = await b.newContext();
+    const r = await (await dev.request.post(rfid, { data: { tag: 'E2E' + plate.slice(-4) + 'CAFE' } })).json();
+    if (!r.open || r.plate !== plate) throw new Error('card not accepted: ' + JSON.stringify(r));
+    await a.goto(BASE + '/entries');
+    const row = a.locator(`tr:has-text("${plate}")`);
+    await row.locator('text=RFID').first().waitFor();
+    await row.locator('button:has-text("Ticket")').click();
+    const url = await a.locator('[role=dialog] code').textContent();
+    const t = await dev.newPage();
+    await t.goto(url);
+    await t.waitForSelector(`text=${plate}`);
+    await t.waitForSelector('text=Inside');
+    await t.screenshot({ path: __dirname + '/shots/ticket.png' });
+    await dev.close();
+    await ctx.close();
+  });
+
+  await step('find parking: search, filters and covered / facilities', async () => {
+    const ctx = await b.newContext({ viewport: { width: 390, height: 844 }, timezoneId: 'Asia/Kolkata' });
+    const e = await login(ctx, 'meera', EMP_PW, 'meera');
+    await e.goto(BASE + '/park');
+    await e.waitForSelector('text=Tech Park');
+    await e.fill('input[aria-label="Search office, city or area"]', 'chennai');
+    await e.waitForSelector('text=Tech Park');
+    if (await e.locator('ul[aria-label=Offices] >> text=Head Office').count()) throw new Error('search did not filter');
+    await e.fill('input[aria-label="Search office, city or area"]', '');
+    await e.click('label:has-text("Covered")');
+    await e.waitForSelector('ul[aria-label=Offices] >> text=Head Office');
+    if (await e.locator('ul[aria-label=Offices] >> text=Tech Park').count()) throw new Error('covered filter did not filter');
+    await e.waitForSelector('text=Security guard');
+    await e.click('button:has-text("Clear")');
+    await e.waitForSelector('ul[aria-label=Offices] >> text=Tech Park');
+    await e.screenshot({ path: __dirname + '/shots/find-parking.png', fullPage: true });
+    await ctx.close();
+  });
+
   console.log(results.join('\n'));
   console.log(errors.length ? 'BROWSER ERRORS:\n' + [...new Set(errors)].join('\n') : 'browser errors: none');
   await b.close();

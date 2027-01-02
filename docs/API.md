@@ -117,6 +117,12 @@ WebSocket event `booking` is sent on every booking change.
 
 The maintenance job creates a `LONG_STAY` alert when a vehicle has been inside for each limit in the setting `parking_reminder_hours` (default `24, 48`; the last limit is CRITICAL, the others WARNING; one per vehicle per limit). These reminders are also sent by email / Telegram whenever notifications are on, whatever `notify_min_severity` is.
 
+## Gates, RFID and tickets
+
+Administration: `GET /api/gates` (`gates.open`), `POST /api/gates`, `PUT/DELETE /api/gates/{id}`, `POST /api/gates/{id}/new-link` (`gates.manage`), `POST /api/gates/{id}/open {reason}` (`gates.open`, audit-logged). Vehicles take `rfid_tag`. Offices take `is_covered` and `facilities` (list of strings); `GET /api/offices?q=` searches name, city and address.
+
+Controller (no login, token in the URL): `GET /api/gate/{token}/poll`, `POST /api/gate/{token}/rfid {tag}`. Tickets: `POST /api/sessions/{id}/ticket` (`vehicles.view`) returns `{path}`; `GET /ticket/{token}` is the public ticket page. See [GATES_RFID.md](GATES_RFID.md).
+
 ## LED displays
 
 Administration (`occupancy.view` to read, `occupancy.manage` to change): `GET/POST /api/display-signs`, `PUT/DELETE /api/display-signs/{id}`, `POST /api/display-signs/{id}/new-link`, `GET /api/display-signs/{id}/preview`.

@@ -4,11 +4,12 @@ import { get, post } from "../lib/api";
 import { useAuth } from "../lib/auth";
 import { useLiveRefresh } from "../lib/realtime";
 import { fmtDateTime, fmtDuration, VEHICLE_TYPES } from "../lib/format";
+import TicketButton from "../components/TicketButton";
 import { Badge, Button, Card, Field, Input, Modal, PageHeader, Pagination, Plate, Select, Spinner, StatusBadge, Table, useFetch, useToast } from "../components/ui";
 
 const PAGE = 25;
 const vtOptions = [{ value: "", label: "All types" }, ...Object.entries(VEHICLE_TYPES).map(([value, label]) => ({ value, label }))];
-const srcOptions = [{ value: "", label: "All sources" }, { value: "ANPR", label: "ANPR camera" }, { value: "SIMULATED", label: "Simulated" }, { value: "MANUAL", label: "Manual" }, { value: "SYSTEM", label: "System" }];
+const srcOptions = [{ value: "", label: "All sources" }, { value: "ANPR", label: "ANPR camera" }, { value: "RFID", label: "RFID card" }, { value: "SIMULATED", label: "Simulated" }, { value: "MANUAL", label: "Manual" }, { value: "SYSTEM", label: "System" }];
 
 function Filters({ f, setF, cams, statusOptions }) {
   const { user } = useAuth();
@@ -99,9 +100,14 @@ export function VehicleEntry() {
               { key: "category", label: "Parking", render: (t) => <Badge color={t.category === "RESERVED" ? "violet" : "slate"}>{t.category}</Badge> },
               { key: "camera_name", label: "Camera" },
               { key: "confidence", label: "Conf.", render: (t) => `${Math.round(t.confidence * 100)}%` },
-              { key: "source", label: "Source", render: (t) => <Badge color={t.source === "SIMULATED" ? "violet" : t.source === "MANUAL" ? "amber" : "blue"}>{t.source}</Badge> },
+              { key: "source", label: "Source", render: (t) => <Badge color={t.source === "SIMULATED" ? "violet" : t.source === "MANUAL" ? "amber" : t.source === "RFID" ? "green" : "blue"}>{t.source}</Badge> },
               { key: "status", label: "Status", render: (t) => <StatusBadge status={t.status} /> },
-              { key: "a", label: "", render: (t) => can("transactions.correct") && t.status === "VALID" && <Button size="sm" variant="ghost" icon={Ban} onClick={() => setCancel(t)}>Cancel</Button> },
+              { key: "a", label: "", render: (t) => (
+                <span className="flex gap-1 justify-end">
+                  {t.session_id && t.status === "VALID" && <TicketButton sessionId={t.session_id} plate={t.plate_number} />}
+                  {can("transactions.correct") && t.status === "VALID" && <Button size="sm" variant="ghost" icon={Ban} onClick={() => setCancel(t)}>Cancel</Button>}
+                </span>
+              ) },
             ]} />
             <Pagination page={f.page} pageSize={PAGE} total={data.data.total} onChange={(page) => setF({ ...f, page })} />
           </>
@@ -191,7 +197,7 @@ export function VehicleExit() {
               { key: "vehicle_type", label: "Type", render: (t) => VEHICLE_TYPES[t.vehicle_type] },
               { key: "camera_name", label: "Camera" },
               { key: "confidence", label: "Conf.", render: (t) => `${Math.round(t.confidence * 100)}%` },
-              { key: "source", label: "Source", render: (t) => <Badge color={t.source === "SIMULATED" ? "violet" : t.source === "MANUAL" ? "amber" : "blue"}>{t.source}</Badge> },
+              { key: "source", label: "Source", render: (t) => <Badge color={t.source === "SIMULATED" ? "violet" : t.source === "MANUAL" ? "amber" : t.source === "RFID" ? "green" : "blue"}>{t.source}</Badge> },
               { key: "status", label: "Match", render: (t) => <StatusBadge status={t.status} /> },
               { key: "session_id", label: "Session", render: (t) => (t.session_id ? `#${t.session_id}` : "—") },
               { key: "a", label: "", render: (t) => (

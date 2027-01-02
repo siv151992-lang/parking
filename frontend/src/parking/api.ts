@@ -14,11 +14,15 @@ export interface Office {
   id: number; name: string; city: string; address: string;
   latitude: number | null; longitude: number | null;
   is_24h: boolean; open_time: string; close_time: string; is_active: boolean; notes: string;
+  is_covered: boolean; facilities: string[];
   floors: Floor[];
 }
 export interface OfficeSummary extends Office {
   slots_total: number; slots_free: number; ev_free: number; accessible_free: number; visitor_free: number;
 }
+/** Facilities an office can tick (free text is allowed too, up to 20). */
+export const FACILITIES = ["CCTV", "Security guard", "EV charging", "Accessible parking", "Lift", "Washroom", "Two-wheeler area", "Visitor parking", "Lighting at night"];
+
 export interface Slot {
   id: number; office_id: number; zone_id: number; code: string; zone: string | null; floor: string | null;
   floor_level: number | null; vehicle_type: VehicleType; is_ev: boolean; is_accessible: boolean; is_visitor: boolean;

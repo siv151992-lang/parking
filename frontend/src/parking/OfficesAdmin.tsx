@@ -2,7 +2,7 @@
 import { useMemo, useState } from "react";
 import { Accessibility, BatteryCharging, Building2, Pencil, Plus, Trash2, UserRound } from "lucide-react";
 import type { Office, OfficeSummary, Person, Slot, VehicleType } from "./api";
-import { VEHICLE_LABEL, parkingApi } from "./api";
+import { FACILITIES, VEHICLE_LABEL, parkingApi } from "./api";
 import { LocationPicker } from "./components";
 import { useFetchT, useToastT } from "./hooks";
 import { Badge, Button, Card, Modal, PageHeader, Spinner } from "./ui";
@@ -13,7 +13,7 @@ const Label = ({ text, children }: { text: string; children: React.ReactNode }) 
 );
 
 type OfficeForm = Partial<Office> & { name: string };
-const EMPTY_OFFICE: OfficeForm = { name: "", city: "", address: "", latitude: null, longitude: null, is_24h: false, open_time: "07:00", close_time: "22:00", is_active: true, notes: "" };
+const EMPTY_OFFICE: OfficeForm = { name: "", city: "", address: "", latitude: null, longitude: null, is_24h: false, open_time: "07:00", close_time: "22:00", is_active: true, notes: "", is_covered: false, facilities: [] };
 type Confirm = { title: string; text: string; run: () => Promise<unknown>; done: string };
 
 export default function OfficesAdmin() {
@@ -186,6 +186,20 @@ export default function OfficesAdmin() {
               <Label text="Opens"><input type="time" className={field} value={officeForm.open_time} onChange={(e) => setOfficeForm({ ...officeForm, open_time: e.target.value })} /></Label>
               <Label text="Closes"><input type="time" className={field} value={officeForm.close_time} onChange={(e) => setOfficeForm({ ...officeForm, close_time: e.target.value })} /></Label>
             </>}
+            <label className="flex items-center gap-2 text-sm sm:col-span-2"><input type="checkbox" checked={!!officeForm.is_covered} onChange={(e) => setOfficeForm({ ...officeForm, is_covered: e.target.checked })} /> Covered parking (basement / roof), not open air</label>
+            <fieldset className="sm:col-span-2">
+              <legend className="block text-xs font-medium text-slate-600 mb-1">Facilities</legend>
+              <div className="flex flex-wrap gap-x-4 gap-y-1">
+                {FACILITIES.map((f) => {
+                  const on = (officeForm.facilities || []).includes(f);
+                  return (
+                    <label key={f} className="flex items-center gap-1.5 text-sm">
+                      <input type="checkbox" checked={on} onChange={() => setOfficeForm({ ...officeForm, facilities: on ? (officeForm.facilities || []).filter((x) => x !== f) : [...(officeForm.facilities || []), f] })} /> {f}
+                    </label>
+                  );
+                })}
+              </div>
+            </fieldset>
             <div className="sm:col-span-2"><Label text="Notes for employees"><input className={field} value={officeForm.notes || ""} onChange={(e) => setOfficeForm({ ...officeForm, notes: e.target.value })} /></Label></div>
           </div>
         )}

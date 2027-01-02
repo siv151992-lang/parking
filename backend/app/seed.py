@@ -136,6 +136,10 @@ OFFICES = [
         ("Level 1", 1, [("North", "N-", 15, {}), ("South", "S-", 10, {})]),
     ]),
 ]
+OFFICE_FEATURES = {
+    "Head Office": {"is_covered": True, "facilities": ["CCTV", "Security guard", "EV charging", "Lift", "Visitor parking"]},
+    "Tech Park": {"is_covered": False, "facilities": ["CCTV", "Lighting at night"]},
+}
 EMPLOYEES = [("asha", "Asha Menon", "Engineering", "KA01MJ4521"), ("vikram", "Vikram Rao", "Finance", "KA05NB7788"),
              ("meera", "Meera Iyer", "HR", "TN09BX3310"), ("arjun", "Arjun Das", "Sales", "KA03HC9902")]
 EMPLOYEE_PASSWORD = "Employee@123"
@@ -149,7 +153,8 @@ def seed_offices(db, rng: random.Random):
     if db.query(Office).count():
         return
     for name, city, address, lat, lng, floors in OFFICES:
-        o = Office(name=name, city=city, address=address, latitude=lat, longitude=lng, open_time="07:00", close_time="22:00")
+        o = Office(name=name, city=city, address=address, latitude=lat, longitude=lng, open_time="07:00", close_time="22:00",
+                   **OFFICE_FEATURES.get(name, {}))
         db.add(o)
         db.flush()
         for fname, level, zones in floors:

@@ -11,7 +11,7 @@ from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
 from .anpr.manager import camera_manager
-from .api import admin, alerts, auth, cameras, cameras_bulk, dashboard, displays, office_parking, detections, occupancy, reports, rows, transactions, users, vehicles
+from .api import admin, alerts, auth, cameras, cameras_bulk, dashboard, displays, gates, office_parking, detections, occupancy, reports, rows, transactions, users, vehicles
 from .config import BASE_DIR, settings
 from .database import SessionLocal, engine
 from .models import AlertType, ParkingSession, Role, Severity, User, VehicleDetection
@@ -186,7 +186,7 @@ app.add_middleware(CORSMiddleware, allow_origins=settings.cors_origins_list, all
                    allow_methods=["GET", "POST", "PUT", "DELETE"], allow_headers=["Authorization", "Content-Type"])
 app.add_middleware(SecurityHeaders)
 
-for r in (auth, users, cameras, cameras_bulk, displays, office_parking, dashboard, transactions, vehicles, detections, occupancy, rows, reports, alerts, admin):
+for r in (auth, users, cameras, cameras_bulk, displays, gates, office_parking, dashboard, transactions, vehicles, detections, occupancy, rows, reports, alerts, admin):
     app.include_router(r.router)
 
 

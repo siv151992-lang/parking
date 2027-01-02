@@ -77,6 +77,7 @@ def vehicle_out(v: Vehicle) -> dict:
         "last_seen_at": v.last_seen_at,
         "total_visits": v.total_visits,
         "owner_user_id": v.owner_user_id,
+        "rfid_tag": v.rfid_tag,
     }
 
 
@@ -84,7 +85,7 @@ def detection_out(d: VehicleDetection) -> dict:
     return {
         "id": d.id,
         "camera_id": d.camera_id,
-        "camera_name": d.camera.name if d.camera else "Manual",
+        "camera_name": d.camera.name if d.camera else "Manual / RFID",
         "direction": d.direction,
         "plate_number": d.plate_number,
         "raw_plate_text": d.raw_plate_text,
@@ -137,7 +138,7 @@ def entry_out(t: EntryTransaction) -> dict:
         "id": t.id,
         "session_id": t.session_id,
         "camera_id": t.camera_id,
-        "camera_name": t.camera.name if t.camera else "Manual",
+        "camera_name": t.camera.name if t.camera else ("RFID card" if t.source == "RFID" else "Manual"),
         "detection_id": t.detection_id,
         "plate_number": t.plate_number,
         "vehicle_type": t.vehicle_type,
@@ -155,7 +156,7 @@ def exit_out(t: ExitTransaction) -> dict:
         "id": t.id,
         "session_id": t.session_id,
         "camera_id": t.camera_id,
-        "camera_name": t.camera.name if t.camera else ("System" if t.source == "SYSTEM" else "Manual"),
+        "camera_name": t.camera.name if t.camera else {"SYSTEM": "System", "RFID": "RFID card"}.get(t.source, "Manual"),
         "detection_id": t.detection_id,
         "plate_number": t.plate_number,
         "vehicle_type": t.vehicle_type,
@@ -172,6 +173,7 @@ def office_out(o) -> dict:
     return {
         "id": o.id, "name": o.name, "city": o.city, "address": o.address,
         "latitude": o.latitude, "longitude": o.longitude, "is_24h": o.is_24h,
+        "is_covered": o.is_covered, "facilities": o.facilities or [],
         "open_time": o.open_time, "close_time": o.close_time, "is_active": o.is_active, "notes": o.notes,
         "floors": [{"id": f.id, "name": f.name, "level": f.level,
                     "zones": [{"id": z.id, "name": z.name} for z in f.zones]} for f in o.floors],

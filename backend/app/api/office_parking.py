@@ -80,10 +80,16 @@ def _window(start: datetime | None, end: datetime | None) -> tuple[datetime, dat
 # ================================================================ offices
 @router.get("/offices")
 def list_offices(start: datetime | None = None, end: datetime | None = None, vehicle_type: str = "",
-                 include_inactive: bool = False, db: Session = Depends(get_db), user=Depends(require("offices.view"))):
-    """Offices with free-slot counts for a time window (default: the next hour)."""
+                 include_inactive: bool = False, q: str = Query("", max_length=64),
+                 db: Session = Depends(get_db), user=Depends(require("offices.view"))):
+    """Offices with free-slot counts for a time window (default: the next hour). `q`: name, city or address."""
     s, e = _window(start, end)
-    q = db.query(Office)
+    query = db.query(Office)
+    if q.strip():
+        like = f"%{q.strip().lower()}%"
+        query = query.filter(func.lower(Office.name).like(like) | func.lower(Office.city).like(like)
+                             | func.lower(Office.address).like(like))
+    q = query
     if not (include_inactive and has_permission(user.role, "offices.manage")):
         q = q.filter(Office.is_active.is_(True))
     out = []
