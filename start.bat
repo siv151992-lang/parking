@@ -40,6 +40,13 @@ if errorlevel 1 (
   powershell -NoProfile -Command "$k=[guid]::NewGuid().ToString('N')+[guid]::NewGuid().ToString('N'); Set-Content -Path .env -Encoding ascii -Value @('SECRET_KEY='+$k, 'WITH_AI=true')"
 )
 
+rem Older settings files have no WITH_AI line: turn plate reading on (an explicit WITH_AI=false is kept)
+findstr /r /b /c:"WITH_AI *=" .env >nul 2>&1
+if errorlevel 1 (
+  echo  Turning on number plate reading ^(WITH_AI=true^). The next build downloads it: 20-40 minutes.
+  powershell -NoProfile -Command "$l=@(Get-Content .env); $l+='WITH_AI=true'; Set-Content -Path .env -Encoding ascii -Value $l"
+)
+
 rem ---- 3. Build and start
 echo  Building and starting (the first time takes 10-20 minutes)...
 set TRY=1

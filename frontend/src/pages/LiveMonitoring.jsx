@@ -87,7 +87,11 @@ function CameraTile({ cam, onExpand }) {
         <span>last: {sinceNow(cam.last_detection_at)}</span>
       </div>
       {cam.runtime?.engine && cam.runtime.engine.startsWith("unavailable") && (
-        <p className="px-3 pb-2 text-[11px] text-amber-400">Plate reading is off: video only. Add WITH_AI=true to .env and run start.bat again.</p>
+        <p className="px-3 pb-2 text-[11px] text-amber-400">
+          {cam.runtime.engine.includes("not installed")
+            ? "Plate reading is off: video only. Double-click enable-plate-reading.bat in the Smart Parking folder (one-time download, 20-40 minutes)."
+            : `Plate reading could not start: ${cam.runtime.engine.replace(/^unavailable:\s*/, "")}. Run start.bat again with internet access; if it repeats, send a screenshot of this message.`}
+        </p>
       )}
     </div>
   );

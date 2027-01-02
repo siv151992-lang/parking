@@ -26,6 +26,7 @@ Only real cameras are shown. For testing without hardware, `SIMULATION_ENABLED=t
 | `stop.bat` | Stops the app (data is kept) |
 | `update.bat` | Downloads the latest version and restarts |
 | `remove-demo-data.bat` | Deletes simulated cameras and everything they recorded; real data is kept |
+| `enable-plate-reading.bat` | Turns on number plate reading for real cameras (one-time download of about 1-2 GB, 20-40 minutes) |
 | `demo-data.bat` | Testing only (needs `SIMULATION_ENABLED=true` in `.env`): adds simulated demo cameras and sample history (all marked SIM) |
 
 On macOS / Linux, run `./start.sh` instead.

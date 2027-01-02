@@ -13,7 +13,7 @@ docker compose up -d --build
 docker compose exec app python -m app.seed       # optional sample data
 ```
 
-**Real ANPR engine (needed for real cameras to read plates).** Add `WITH_AI=true` to `.env` and rebuild with `docker compose up -d --build`. The build installs CPU-only PyTorch, YOLO and PaddleOCR (about 10–20 minutes, image about 3 GB) and downloads the models into the image, so it must reach `download.pytorch.org`, `github.com` and `paddleocr.bj.bcebos.com` over HTTPS.
+**Real ANPR engine (needed for real cameras to read plates).** On Windows, double-click `enable-plate-reading.bat`. Elsewhere, add `WITH_AI=true` to `.env` and rebuild with `docker compose up -d --build`. (`start.bat` also adds `WITH_AI=true` to an older `.env` that has no `WITH_AI` line.) The build installs CPU-only PyTorch, YOLO and PaddleOCR (about 10–20 minutes, image about 3 GB) and downloads the models into the image, so it must reach `download.pytorch.org`, `github.com` and `paddleocr.bj.bcebos.com` over HTTPS.
 
 Open `http://SERVER:8000`. Migrations run automatically on start (`AUTO_MIGRATE=true`).
 
