@@ -39,6 +39,20 @@ def _ip_blocked(ip: str | None) -> bool:
         return len(q) >= IP_MAX_FAILURES
 
 
+SIGNUP_MAX = 5              # new accounts per client address per hour
+SIGNUP_WINDOW_SECONDS = 3600
+_signups: dict[str, deque] = defaultdict(deque)
+
+
+def _signup_allowed(ip: str | None) -> bool:
+    now = time.monotonic()
+    with _ip_lock:
+        q = _signups[ip or "?"]
+        while q and now - q[0] > SIGNUP_WINDOW_SECONDS:
+            q.popleft()
+        return len(q) < SIGNUP_MAX
+
+
 def _ip_failed(ip: str | None):
     with _ip_lock:
         _ip_failures[ip or "?"].append(time.monotonic())
@@ -102,6 +116,8 @@ def register(body: RegisterIn, request: Request, db: Session = Depends(get_db)):
     ip = client_ip(request)
     if _ip_blocked(ip):
         raise HTTPException(429, "Too many attempts from this address. Try again in 15 minutes.")
+    if not _signup_allowed(ip):
+        raise HTTPException(429, "Too many new accounts from this address. Try again in an hour.")
     domains = _signup_domains(db)
     email = body.email.strip().lower()
     if not domains:
@@ -122,6 +138,8 @@ def register(body: RegisterIn, request: Request, db: Session = Depends(get_db)):
     db.flush()
     audit(db, user, "REGISTER", "user", user.id, {"email": email}, ip)
     db.commit()
+    with _ip_lock:
+        _signups[ip or "?"].append(time.monotonic())
     return {"access_token": create_access_token(user.id, user.username, user.role), "token_type": "bearer",
             "user": _user_payload(db, user)}
 

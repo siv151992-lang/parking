@@ -7,7 +7,6 @@ Administration (occupancy.manage) and the public feeds a board's controller read
 The token is the board's only secret. The feeds show only free-space counts.
 """
 import secrets
-from datetime import datetime
 from html import escape
 
 from fastapi import APIRouter, Depends, HTTPException, Request
@@ -21,6 +20,7 @@ from ..deps import client_ip, require
 from ..models import DisplaySign
 from ..services import displays
 from ..services.audit import audit
+from ..services.timeutil import facility_tz, utcnow
 
 router = APIRouter(tags=["LED displays"])
 FEED_HEADERS = {"Cache-Control": "no-store", "Access-Control-Allow-Origin": "*"}
@@ -159,7 +159,7 @@ def feed_page(token: str, request: Request, db: Session = Depends(get_db)):
         f'<div class="item{" big" if big else ""}"><span class="label">{escape(displays.led_text(label))}</span>'
         f'<span class="value{" full" if full else ""}">{escape(value)}</span></div>'
         for label, value, full, big in items)
-    stamp = escape(datetime.now().strftime("%H:%M"))
+    stamp = escape(utcnow().astimezone(facility_tz(db)).strftime("%H:%M"))
     html = f"""<!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="refresh" content="10"><title>{escape(data["title"] or "Parking")}</title>

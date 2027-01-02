@@ -9,17 +9,17 @@ from app.services.timeutil import utcnow
 from .test_office_parking import book, employee, iso, office, tomorrow_at  # noqa: F401
 
 
-def body(office, vid, start=None, end=None, **kw):
-    return {"office_id": office["id"], "vehicle_id": vid, "start_at": iso(start or tomorrow_at(9)),
+def body(off, vid, start=None, end=None, **kw):
+    return {"office_id": off["id"], "vehicle_id": vid, "start_at": iso(start or tomorrow_at(9)),
             "end_at": iso(end or tomorrow_at(18)), **kw}
 
 
-def fill(client, db, office):
+def fill(client, db, off):
     """Three employees take the three car slots."""
     out = []
     for i in range(3):
         h, v = employee(client, db, f"user{i}", f"KA01AA100{i}")
-        out.append((h, book(client, h, office["id"], v).json()))
+        out.append((h, book(client, h, off["id"], v).json()))
     return out
 
 

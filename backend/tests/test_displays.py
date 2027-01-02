@@ -10,7 +10,7 @@ def make_sign(client, h, **kw):
     return r.json()
 
 
-def test_text_json_and_page_feeds(client):
+def test_text_json_and_page_feeds(client, db):
     h = login(client)
     client.post("/api/rows", headers=h, json={"name": "Row A", "capacity": 2})
     client.post("/api/rows", headers=h, json={"name": "Row B", "capacity": 0})
@@ -31,6 +31,9 @@ def test_text_json_and_page_feeds(client):
 
     p = client.get(s["feeds"]["page"])
     assert p.status_code == 200 and "ROW A" in p.text and 'http-equiv="refresh"' in p.text
+    from app.services.timeutil import facility_tz, utcnow
+    local = utcnow().astimezone(facility_tz(db))
+    assert f"<footer>{local:%H:%M}</footer>" in p.text or f"<footer>{local:%H}" in p.text   # facility time, not server time
 
     # the board was seen
     seen = client.get("/api/display-signs", headers=h).json()[0]

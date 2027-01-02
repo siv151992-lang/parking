@@ -15,6 +15,7 @@ from ..models import AlertType, Camera, CameraStatus, Direction, Severity
 from ..services import events
 from ..services.alerts import create_alert
 from ..services.counting import DetectionEvent, process_detection
+from ..services.timeutil import facility_tz
 from .engine import ANPREngine
 from .simulator import SimulatedSource
 from .sources import OpenCVSource, SourceError, build_stream_url, redact_url
@@ -100,6 +101,7 @@ class CameraWorker(threading.Thread):
                 "is_enabled": cam.is_enabled,
                 "zone": cam.detection_zone or DEFAULT_ZONE,
                 "vpm": cam.sim_vehicles_per_minute,
+                "tz": facility_tz(db),  # picture timestamp in the facility's time, not the server's (UTC in Docker)
             }
             self._cfg_loaded = time.monotonic()
             self.tracker.set_zone(self._cfg["zone"])
@@ -304,7 +306,7 @@ class CameraWorker(threading.Thread):
             if tr.emitted:
                 label += " COUNTED"
             cv2.putText(img, label, (x1, max(15, y1 - 6)), cv2.FONT_HERSHEY_SIMPLEX, 0.5, color, 2, cv2.LINE_AA)
-        banner = f"{cfg['code']} | {cfg['name']} | {cfg['direction']} | {datetime.now():%Y-%m-%d %H:%M:%S}"
+        banner = f"{cfg['code']} | {cfg['name']} | {cfg['direction']} | {datetime.now(cfg.get("tz") or timezone.utc):%Y-%m-%d %H:%M:%S}"
         cv2.rectangle(img, (0, 0), (w, 26), (40, 20, 10), -1)
         cv2.putText(img, banner, (8, 18), cv2.FONT_HERSHEY_SIMPLEX, 0.55, (255, 255, 255), 1, cv2.LINE_AA)
         if is_simulated:

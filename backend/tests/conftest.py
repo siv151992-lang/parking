@@ -37,6 +37,11 @@ def fresh_db():
     Base.metadata.create_all(engine)
     settings_store.invalidate()
     forecast.invalidate()
+    from app.api import auth as auth_api
+    from app.services import displays as display_service
+    auth_api._ip_failures.clear()
+    auth_api._signups.clear()
+    display_service.forget()
     bootstrap()
     yield
 

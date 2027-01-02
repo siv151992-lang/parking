@@ -244,7 +244,7 @@ def test_reconciliation_after_mixed_traffic(db, cameras, admin):
     t = utcnow() - timedelta(hours=10)
     plates = [f"MH{i:02d}AB{i * 37 % 9999:04d}" for i in range(1, 40)]
     inside_set = set()
-    for i in range(300):
+    for _ in range(300):
         t += timedelta(minutes=2)
         p = rng.choice(plates)
         cam = cameras["exit"] if p in inside_set and rng.random() < 0.6 else cameras["entry"]

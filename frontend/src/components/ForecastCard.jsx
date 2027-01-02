@@ -1,4 +1,3 @@
-import { useCallback } from "react";
 import { get } from "../lib/api";
 import { fmtNum } from "../lib/format";
 import { useLiveRefresh } from "../lib/realtime";
@@ -17,8 +16,7 @@ function headline(f) {
 /** Expected number of vehicles for the rest of today, from what is usual on this kind of day. */
 export default function ForecastCard() {
   const data = useFetch(() => get("/api/dashboard/forecast"), []);
-  const reload = useCallback(() => data.reload(), [data]);
-  useLiveRefresh(["entry", "exit", "occupancy"], reload, 15000);
+  useLiveRefresh(["entry", "exit", "occupancy"], data.reload, 15000);
   const f = data.data;
   if (!f) return null;
   if (!f.ready) {

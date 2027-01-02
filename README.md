@@ -25,7 +25,7 @@ Only real cameras are shown. For testing without hardware, `SIMULATION_ENABLED=t
 | `start.bat` | Starts Docker Desktop if needed, creates the settings file, builds and starts the app, opens the browser |
 | `stop.bat` | Stops the app (data is kept) |
 | `update.bat` | Downloads the latest version and restarts |
-| `remove-demo-data.bat` | Deletes simulated cameras and everything they recorded; real data is kept |
+| `remove-demo-data.bat` | Deletes simulated cameras and everything they recorded, and switches off the demo logins that still have their demo password; real data is kept |
 | `enable-plate-reading.bat` | Turns on number plate reading for real cameras (one-time download of about 1-2 GB, 20-40 minutes) |
 | `demo-data.bat` | Testing only (needs `SIMULATION_ENABLED=true` in `.env`): adds simulated demo cameras and sample history (all marked SIM) |
 

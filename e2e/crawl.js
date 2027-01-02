@@ -4,7 +4,7 @@ const { chromium } = require('playwright');
 const fs = require('fs');
 const BASE = process.env.BASE_URL || 'http://127.0.0.1:8000';
 const NEW_PW = process.env.ADMIN_PW || 'E2e-Admin-pw1';
-const PAGES = ['/', '/live', '/entries', '/entries?tab=exit', '/history', '/alerts', '/reports', '/occupancy', '/cameras', '/users', '/settings', '/security', '/bookings', '/offices', '/park', '/park/office/1', '/park/bookings', '/park/vehicles', '/park/profile'];
+const PAGES = ['/', '/live', '/entries', '/entries?tab=exit', '/history', '/alerts', '/reports', '/occupancy', '/cameras', '/users', '/settings', '/security', '/bookings', '/offices', '/park', '/park/office/1', '/park/bookings', '/park/vehicles', '/park/profile', '/displays'];
 const SIZES = { phone: { width: 390, height: 844 }, tablet: { width: 820, height: 1180 }, desktop: { width: 1440, height: 900 } };
 fs.mkdirSync('shots', { recursive: true });
 

@@ -233,6 +233,9 @@ def test_self_registration(client, db):
     tok = {"Authorization": f"Bearer {r.json()['access_token']}"}
     assert client.get("/api/me/vehicles", headers=tok).status_code == 200
     assert client.get("/api/cameras", headers=tok).status_code == 403
+    # one address cannot create accounts without limit
+    codes = [client.post("/api/auth/register", json={**body, "email": f"p{i}@corp.com"}).status_code for i in range(6)]
+    assert codes[:4] == [201] * 4 and codes[4:] == [429, 429]
 
 
 def test_postgres_rejects_overlapping_bookings(client, db, office):

@@ -38,3 +38,21 @@ def test_remove_demo_keeps_real_data(db, cameras, admin):
     assert [c.name for c in db.query(Camera)] == ["Real gate"]
     assert {s.plate_number for s in db.query(ParkingSession)} == {"TN01AB1234", "TN02AB1234"}
     assert db.query(EntryTransaction).count() == 2 and db.query(VehicleDetection).count() == 1
+
+
+def test_remove_demo_switches_off_demo_logins(db):
+    from app.models import User
+    from app.security import hash_password
+
+    db.add_all([
+        User(username="manager", email="m@x.local", role="PARKING_MANAGER", hashed_password=hash_password("Manager@123")),
+        User(username="asha", email="a@x.local", role="EMPLOYEE", hashed_password=hash_password("Employee@123")),
+        # a real person called vikram who set their own password keeps the account
+        User(username="vikram", email="v@x.local", role="EMPLOYEE", hashed_password=hash_password("Own-pass-42")),
+    ])
+    db.commit()
+    out = remove_simulated(db)
+    assert out["demo logins switched off"] == 2
+    db.expire_all()
+    active = {u.username: u.is_active for u in db.query(User).filter(User.username.in_(["manager", "asha", "vikram"]))}
+    assert active == {"manager": False, "asha": False, "vikram": True}
